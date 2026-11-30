@@ -112,17 +112,13 @@ export function SupportAppeal({ className = "" }: SupportAppealProps) {
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-chess-accent/85">
-            An appeal for help
-          </p>
-          <p className="mt-1 text-[12px] font-semibold leading-snug tracking-tight text-chess-text">
-            ChessReview has been free for months
+          <p className="text-[12px] font-semibold leading-snug tracking-tight text-chess-text">
+            Hi, I’m Shwetank.
           </p>
           <p className="mt-1 text-[11.5px] leading-relaxed text-chess-muted">
-            No ads, no sign-up, no paywall — and it runs out of pocket. If it has
-            helped your chess, chipping in helps keep it free for the next player
-            too. Entirely optional, and the site stays exactly as it is either
-            way.
+            I run ChessReview on my own. Hundreds of people use it every day,
+            and I cover the server costs so you can review a game while it’s
+            still fresh in your mind. Thanks for playing and reviewing here.
           </p>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -133,7 +129,7 @@ export function SupportAppeal({ className = "" }: SupportAppealProps) {
               onClick={() => hapticSoft()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-chess-accent px-2.5 py-1.5 text-[11px] font-semibold tracking-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.2)] transition-all duration-200 ease-soft hover:bg-chess-accent-hover active:scale-[0.97]"
             >
-              Donate
+              Support on Ko-fi
               <span aria-hidden>→</span>
             </a>
             <button

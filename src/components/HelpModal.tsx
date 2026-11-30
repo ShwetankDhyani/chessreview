@@ -100,13 +100,21 @@ export function HelpModal({
           </div>
         ) : (
           <div className="space-y-4 text-sm text-chess-subtext leading-relaxed">
-            <p className="text-chess-text">
-              ChessReview stays free — no ads, no paywall — and it runs out of
-              pocket. If it has helped your chess, a donation helps keep it
-              online for the next player too.
+            <p className="font-semibold text-chess-text">
+              Hi, I’m Shwetank.
             </p>
             <p>
-              Entirely optional. The site stays exactly as it is either way.
+              I run ChessReview on my own. Hundreds of people come here every
+              day to go back through their games, and I love that it’s become
+              part of how they play. I want you to be able to finish a game,
+              open ChessReview, and see where things turned while it’s still
+              fresh in your mind.
+            </p>
+            <p>
+              Keeping the site fast with that many people using it takes
+              server capacity, and I cover those bills myself. If you’d like
+              to help with that, there’s a Ko-fi link below. Either way,
+              thanks for spending some of your chess time here.
             </p>
 
             <a
@@ -150,7 +158,7 @@ export function HelpModal({
             </a>
 
             <p className="text-[11px] text-chess-muted text-center leading-snug">
-              You can also support us by checking out our curated chess learning tools. When you purchase through our recommendations, we earn a small commission that helps keep the site free.
+              If you buy something through one of my chess learning recommendations, I earn a small commission that helps cover the cost of running the site.
             </p>
 
             <a
