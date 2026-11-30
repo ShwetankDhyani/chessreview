@@ -106,9 +106,7 @@ export function HelpModal({
             <p>
               I run ChessReview on my own. Hundreds of people come here every
               day to go back through their games, and I love that it’s become
-              part of how they play. I want you to be able to finish a game,
-              open ChessReview, and see where things turned while it’s still
-              fresh in your mind.
+              part of how they play.
             </p>
             <p>
               Keeping the site fast with that many people using it takes
