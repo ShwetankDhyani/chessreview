@@ -13,7 +13,7 @@ export interface SupportLink {
 
 export const SUPPORT_EMAIL = "admin@chessreview.org";
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
-export const DEFAULT_KOFI_URL = "https://ko-fi.com/shwetank";
+export const DEFAULT_KOFI_URL = "https://ko-fi.com/chessreview";
 
 export const CHESSCOM_USERNAME = "ShwetankDhyani";
 export const CHESSCOM_MESSAGE_URL = `https://www.chess.com/messages/compose?to=${CHESSCOM_USERNAME}`;
