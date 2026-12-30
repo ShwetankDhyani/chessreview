@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export type Source = { name: string; platform: string; speed: string };
 type Profile = {
@@ -7,34 +7,70 @@ type Profile = {
   title: string | null;
   status: string | null;
 };
-export function Account({ source }: { source: Source }) {
-  const [record, setRecord] = useState<Profile | null>(null);
-  const [state, setState] = useState("Check public profile");
-  async function load() {
-    setState("Looking up profile…");
-    try {
-      const params = new URLSearchParams({
-        player: source.name.toLowerCase(),
-        platform: source.platform,
-        speed: source.speed,
-        view: "profile",
+export function useProfile(source?: Source) {
+  const [result, setResult] = useState<{
+    source: Source;
+    record: Profile | null;
+  }>();
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (!source) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      player: source.name.toLowerCase(),
+      platform: source.platform,
+      speed: source.speed,
+      view: "profile",
+    });
+    fetch("/api/game-import?" + params, { signal: controller.signal })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const record = await r.json();
+        if (!record || !("status" in record)) throw Error();
+        if (!controller.signal.aborted) setResult({ source, record });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ source, record: null });
       });
-      const result = await fetch("/api/game-import?" + params);
-      if (!result.ok) throw Error();
-      setRecord(await result.json());
-    } catch {
-      setState("Profile unavailable · Retry");
-    }
-  }
+    return () => controller.abort();
+  }, [source, attempt]);
+  const record = result && result.source === source ? result.record : undefined;
+  return {
+    record,
+    retry: () => {
+      setResult(undefined);
+      retry((n) => n + 1);
+    },
+  };
+}
+export function Account({
+  source,
+  profile,
+}: {
+  source: Source;
+  profile: ReturnType<typeof useProfile>;
+}) {
+  const { record, retry } = profile;
   const href =
     (source.platform === "Lichess"
       ? "https://lichess.org/@/"
       : "https://www.chess.com/member/") + encodeURIComponent(source.name);
   return (
-    <div className="case-account">
+    <div
+      role="status"
+      className="case-account platform-status"
+      data-flag={!!record?.status}
+    >
       {record ? (
         <>
-          <b>{source.platform} profile</b>{" "}
+          <b>
+            {record.status
+              ? record.status.startsWith("Closed by")
+                ? record.status
+                : source.platform + " · " + record.status
+              : source.platform +
+                " · No public closure or violation flag returned"}
+          </b>{" "}
           {record.title && <span>{record.title}</span>}
           {record.joined && (
             <span>
@@ -50,17 +86,23 @@ export function Account({ source }: { source: Source }) {
           {record.games != null && (
             <span>{record.games.toLocaleString()} games</span>
           )}
-          {record.status && <span>{record.status}</span>}
           <a href={href} target="_blank" rel="noreferrer">
-            View profile ↗
+            {source.name} ↗
           </a>
         </>
-      ) : (
-        <button disabled={state.endsWith("…")} onClick={load}>
-          {state}
+      ) : record === null ? (
+        <button onClick={retry}>
+          {source.platform} status unavailable · Retry
         </button>
+      ) : (
+        <span>Checking {source.platform} status…</span>
       )}
-      <span>Account history doesn’t affect this result.</span>
+      {record?.status && (
+        <span>
+          Reported by the platform. The game analysis below can’t identify which
+          games led to this action.
+        </span>
+      )}
     </div>
   );
 }

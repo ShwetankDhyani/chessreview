@@ -63,3 +63,22 @@ it("caps the export, excluding variants and ongoing games", async () => {
   expect(r.data.length).toBe(30);
   expect(r.data.every((g) => g.pgn === "test")).toBe(true);
 });
+it.each([
+  [
+    "closed:fair_play_violations",
+    "Closed by Chess.com for fair play violations",
+  ],
+  ["closed", "Account closed"],
+  ["basic", null],
+])(
+  "handles Chess.com status %s without inferring a reason",
+  async (status, expected) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ status }))),
+    );
+    expect(
+      (await read("platform=Chess.com&player=abc&view=profile")).data.status,
+    ).toBe(expected);
+  },
+);

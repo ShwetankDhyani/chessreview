@@ -267,3 +267,39 @@
   min-width: 0;
   max-width: none;
 }
+.fp .platform-status {
+  margin: 16px 0;
+  padding: 14px 18px;
+  background: #212f2b;
+  border-left: 3px solid #95bdb3;
+  border-radius: 4px;
+}
+.fp .platform-status[data-flag="true"] {
+  background: #392520;
+  border-color: #ff9269;
+}
+.fp .platform-status b {
+  font-size: 16px;
+  color: #edece3;
+}
+.fp .platform-status[data-flag="true"] b {
+  font-size: 21px;
+  color: #ffb38e;
+  width: 100%;
+}
+.fp .platform-status a {
+  color: var(--mint);
+  text-decoration: underline;
+}
+.fp .match-count {
+  color: #c4d2ca;
+  font-size: 13px;
+}
+.fp .match-count b {
+  display: block;
+  font: 22px var(--mono);
+  color: #ecffdc;
+}
+.fp .fp-answer h2 {
+  font-size: clamp(23px, 2.4vw, 34px);
+}

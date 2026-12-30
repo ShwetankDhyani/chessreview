@@ -1,5 +1,5 @@
 import Console from "./Console";
-import { Account, type Source } from "./Account";
+import { Account, useProfile, type Source } from "./Account";
 import { detectSeo, faq } from "./discovery";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Signals, GameFiles, Replay, CopySummary } from "./CaseEvidence";
@@ -19,6 +19,7 @@ const example = `[Event "Paris, 1858"]
 1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 function Report({
   source,
+  profile,
   received,
   rows,
   title,
@@ -26,6 +27,7 @@ function Report({
   expand,
 }: {
   source?: Source;
+  profile: ReturnType<typeof useProfile>;
   received: number;
   rows: Row[];
   title: string;
@@ -34,7 +36,10 @@ function Report({
 }) {
   const data = useMemo(() => evidence(rows), [rows]);
   const { report: summary, own, score: s, run } = data;
-  const { n, level, heading, flagged, percent, reason } = summary;
+  const { n, level, heading, flagged, reason } = summary;
+  const moveTitle = profile.record?.status
+    ? "Independent move comparison"
+    : heading;
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
   const row = own[index] || own[0];
@@ -77,54 +82,51 @@ function Report({
           </div>
         </div>
         <div className="case-links">
-          <CopySummary title={title} heading={heading} data={data} />
+          <CopySummary
+            title={title}
+            heading={
+              (source
+                ? source.platform +
+                  " · " +
+                  (profile.record?.status ??
+                    (profile.record
+                      ? "No public closure or violation flag returned"
+                      : "Status unavailable")) +
+                  "\n"
+                : "") + moveTitle
+            }
+            data={data}
+          />
           <button type="button" onClick={onReset}>
             ← New check
           </button>
         </div>{" "}
       </div>
+      {source && <Account source={source} profile={profile} />}
       <div className="fp-answer" data-level={level}>
         <div>
           <small>
             {received} {received === 1 ? "game" : "games"} scanned ·{" "}
             {own.length} moves checked
           </small>
-          <h2>{heading}</h2>
-          {limited ? (
-            <p>
-              {n === 0
-                ? "We couldn’t compare both sides. We need similar ratings and at least ten moves to check per player."
-                : n +
-                  " " +
-                  (n === 1 ? "game qualified. " : "games qualified. ") +
-                  reason}
-            </p>
-          ) : flagged === 0 ? (
-            <p>
-              We checked <b>{n} games</b> against similarly rated opponents.
-              None showed a clear advantage in both engine matches and avoiding
-              big mistakes.
-            </p>
-          ) : (
-            <p>
-              In{" "}
-              <b>
-                {flagged} of {n} comparable games
-              </b>
-              , the player found the computer’s top move much more often and
-              made fewer big mistakes per move than their opponent.
-            </p>
-          )}
+          <h2>{moveTitle}</h2>
           <p>
-            {level === "review"
-              ? "Review those games first. Good preparation or easier positions can also explain the gap. Only the platform can investigate further."
-              : level === "mixed"
-                ? "The difference showed up in some games, but it wasn’t consistent enough to draw a stronger conclusion."
-                : level === "none"
-                  ? "The moves we checked give little reason to suspect engine help."
-                  : expand
-                    ? "Add more games to see whether the same pattern keeps showing up."
-                    : "A brilliant move or a single strong game can happen in ordinary play."}
+            {limited ? (
+              reason
+            ) : (
+              <>
+                <b>
+                  {flagged} of {n} comparable games
+                </b>{" "}
+                met our threshold. We look for a first-choice match rate at
+                least 15 percentage points above the opponent’s and fewer big
+                mistakes per move.
+              </>
+            )}
+          </p>
+          <p>
+            We compared the two sides of each game. This can miss occasional
+            help and cannot establish fair play.
           </p>
           {expand && (
             <button type="button" className="fp-go" onClick={expand}>
@@ -132,30 +134,12 @@ function Report({
             </button>
           )}
         </div>
-        <div className="fp-percent">
-          <svg viewBox="0 0 126 126" aria-hidden="true">
-            <circle cx="63" cy="63" r="55" stroke="#ffffff12" />
-            <circle
-              cx="63"
-              cy="63"
-              r="55"
-              stroke="currentColor"
-              pathLength="100"
-              strokeDasharray={(limited ? s.rate : percent) + " 100"}
-              transform="rotate(-90 63 63)"
-            />
-          </svg>
-          <strong>{limited ? s.rate : percent}%</strong>
+        <div className="match-count">
           <b>
-            {limited ? "Moves matching the engine" : "Games with a clear gap"}
+            {summary.own.matches} / {own.length}
           </b>
+          Stockfish first choices
         </div>
-      </div>
-      <div className="fp-caution">
-        {limited
-          ? "The percentage shows how often the player chose the same move as Stockfish."
-          : "The percentage counts games where the player stood out."}{" "}
-        It can’t tell you the chance they cheated.
       </div>
       <Console rows={own} open={replay} />
       <div className="lab-strip">
@@ -188,7 +172,6 @@ function Report({
             </button>
           </div>
         )}
-        {source && <Account source={source} />}
       </details>
       <button
         className="fp-toggle"
@@ -364,6 +347,7 @@ export default function FairPlay() {
   const [trace, setTrace] = useState<Row[]>([]);
   const [received, setReceived] = useState(0);
   const [source, setSource] = useState<Source>();
+  const profile = useProfile(source);
   const [canExpand, setCanExpand] = useState(false);
   const [busy, B] = useState(false),
     [progress, F] = useState(0),
@@ -379,6 +363,11 @@ export default function FairPlay() {
     ref.current = a;
     const user = sample ? "Morphy" : name.trim();
     setTrace([]);
+    setSource(
+      sample || platform === "PGN"
+        ? undefined
+        : { name: user, platform, speed },
+    );
     B(true);
     E("");
     F(0);
@@ -398,11 +387,6 @@ export default function FairPlay() {
               .map((pgn) => ({ pgn, url: "" }))
           : await games(user, platform, speed, limit, a.signal);
       setReceived(list.length);
-      setSource(
-        sample || platform === "PGN"
-          ? undefined
-          : { name: user, platform, speed },
-      );
       if (!list.length)
         throw Error(
           "No recent rated games in this format. Try another speed or paste a PGN.",
@@ -416,6 +400,7 @@ export default function FairPlay() {
         F(f);
       });
     } catch (e) {
+      if (a.signal.aborted) setSource(undefined);
       R([]);
       E(
         a.signal.aborted
@@ -485,6 +470,7 @@ export default function FairPlay() {
               <Detective />
             </header>
             {busy && <Console rows={trace} live />}
+            {source && busy && <Account source={source} profile={profile} />}
             {!busy && (
               <>
                 {" "}
@@ -584,6 +570,9 @@ export default function FairPlay() {
                   </div>
                   {error && <p role="alert">{error}</p>}
                 </form>
+                {source && error && (
+                  <Account source={source} profile={profile} />
+                )}
                 <Console />
               </>
             )}
@@ -593,9 +582,11 @@ export default function FairPlay() {
           <Report
             received={received}
             source={source}
+            profile={profile}
             rows={rows}
             title={title}
             onReset={() => {
+              setSource(undefined);
               R([]);
               requestAnimationFrame(() =>
                 document

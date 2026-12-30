@@ -45,10 +45,10 @@ export function summarize(rows: Row[]) {
         ? "mixed"
         : "none";
   const heading = {
-    limited: "Too little evidence to tell",
-    review: "A repeated pattern worth reviewing",
-    mixed: "The results are mixed",
-    none: "No consistent pattern stood out",
+    limited: "Too few comparable moves",
+    review: "A repeated gap in move quality",
+    mixed: "A gap in some games",
+    none: "Few games showed a clear gap",
   }[level];
   const reason =
     n < 5
