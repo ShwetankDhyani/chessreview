@@ -5,13 +5,15 @@ import { safeGetItem, safeSetItem } from "../utils/safeStorage";
 import "./floatingToolbox.css";
 
 const MINIMIZED_KEY = "cr_toolbox_minimized";
-const POS_KEY = "cr_toolbox_pos";
+const POS_KEY = "cr_toolbox_pos_v2";
 const EDGE_PAD = 8;
 const DRAG_THRESHOLD_PX = 6;
+const SCROLL_IDLE_MS = 650;
 
 interface ToolboxPos {
   left: number;
   top: number;
+  bottom: number;
 }
 
 function readInitialMinimized(): boolean {
@@ -32,7 +34,11 @@ function readInitialPos(): ToolboxPos | null {
       Number.isFinite(parsed.left) &&
       Number.isFinite(parsed.top)
     ) {
-      return { left: parsed.left, top: parsed.top };
+      const bottom =
+        typeof parsed.bottom === "number" && Number.isFinite(parsed.bottom)
+          ? parsed.bottom
+          : Math.max(EDGE_PAD, window.innerHeight - parsed.top - 34);
+      return { left: parsed.left, top: parsed.top, bottom };
     }
   } catch {
     /* ignore */
@@ -42,13 +48,14 @@ function readInitialPos(): ToolboxPos | null {
 
 function clampPos(pos: ToolboxPos, el: HTMLElement | null): ToolboxPos {
   if (typeof window === "undefined") return pos;
-  const w = el?.offsetWidth ?? 160;
-  const h = el?.offsetHeight ?? 40;
+  const w = el?.offsetWidth ?? 136;
+  const h = el?.offsetHeight ?? 34;
   const maxLeft = Math.max(EDGE_PAD, window.innerWidth - w - EDGE_PAD);
   const maxTop = Math.max(EDGE_PAD, window.innerHeight - h - EDGE_PAD);
   return {
     left: Math.min(maxLeft, Math.max(EDGE_PAD, Math.round(pos.left))),
     top: Math.min(maxTop, Math.max(EDGE_PAD, Math.round(pos.top))),
+    bottom: Math.min(maxTop, Math.max(EDGE_PAD, Math.round(pos.bottom))),
   };
 }
 
@@ -107,26 +114,6 @@ function PredictorIcon() {
   );
 }
 
-function GridIcon() {
-  return (
-    <svg
-      className="cr-toolbox-icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-    </svg>
-  );
-}
-
 function GripIcon() {
   return (
     <svg
@@ -135,17 +122,17 @@ function GripIcon() {
       fill="currentColor"
       aria-hidden="true"
     >
-      <circle cx="9" cy="6" r="1.8" />
-      <circle cx="15" cy="6" r="1.8" />
-      <circle cx="9" cy="12" r="1.8" />
-      <circle cx="15" cy="12" r="1.8" />
-      <circle cx="9" cy="18" r="1.8" />
-      <circle cx="15" cy="18" r="1.8" />
+      <circle cx="9" cy="6" r="1.9" />
+      <circle cx="15" cy="6" r="1.9" />
+      <circle cx="9" cy="12" r="1.9" />
+      <circle cx="15" cy="12" r="1.9" />
+      <circle cx="9" cy="18" r="1.9" />
+      <circle cx="15" cy="18" r="1.9" />
     </svg>
   );
 }
 
-function ChevronIcon({ up }: { up: boolean }) {
+function ChevronIcon({ down }: { down: boolean }) {
   return (
     <svg
       className="cr-toolbox-chevron"
@@ -157,7 +144,7 @@ function ChevronIcon({ up }: { up: boolean }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {up ? <path d="m18 15-6-6-6 6" /> : <path d="m6 9 6 6 6-6" />}
+      {down ? <path d="m6 9 6 6 6-6" /> : <path d="m18 15-6-6-6 6" />}
     </svg>
   );
 }
@@ -169,9 +156,10 @@ const ITEMS = [
 ] as const;
 
 /**
- * Draggable, consistent vertical floating toolbox anchored bottom-left by
- * default (opposite CoffeeClippy). Always shows the same 3 options in the same
- * order, with an obvious Tools / Collapse toggle and persisted screen position.
+ * Slim, draggable vertical floating toolbox anchored in the upper-right empty
+ * space on desktop (bottom-left pill on mobile). Keeps the toggle button pinned
+ * right under the cursor when expanding/collapsing, and fades out of the way
+ * while scrolling.
  */
 export function FloatingToolbox() {
   const { pathname } = useLocation();
@@ -179,8 +167,13 @@ export function FloatingToolbox() {
   const [minimized, setMinimized] = useState<boolean>(readInitialMinimized);
   const [pos, setPos] = useState<ToolboxPos | null>(readInitialPos);
   const [dragging, setDragging] = useState(false);
+  const [scrolling, setScrolling] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 1024 : false,
+  );
 
   const navRef = useRef<HTMLElement>(null);
+  const scrollTimer = useRef<number>();
   const dragState = useRef<{
     pointerId: number;
     startX: number;
@@ -200,7 +193,7 @@ export function FloatingToolbox() {
     }
   }, []);
 
-  // Re-clamp position whenever size changes (expand/collapse) or viewport resizes.
+  // Re-clamp position on expand/collapse and track narrow viewport breakpoint.
   useLayoutEffect(() => {
     if (!pos) return;
     const clamped = clampPos(pos, navRef.current);
@@ -211,11 +204,45 @@ export function FloatingToolbox() {
 
   useEffect(() => {
     const onResize = () => {
+      setIsNarrow(window.innerWidth < 1024);
       setPos((curr) => (curr ? clampPos(curr, navRef.current) : null));
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  // Fade out of the way while any container scrolls; auto-collapse on mobile.
+  useEffect(() => {
+    const onScroll = () => {
+      if (dragState.current?.moved) return;
+      setScrolling(true);
+      if (window.innerWidth < 1024) {
+        setMinimized((prev) => (prev ? prev : true));
+      }
+      window.clearTimeout(scrollTimer.current);
+      scrollTimer.current = window.setTimeout(() => {
+        setScrolling(false);
+      }, SCROLL_IDLE_MS);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      window.clearTimeout(scrollTimer.current);
+    };
+  }, []);
+
+  // Grow downward (toggle pinned at TOP) in upper area; anchor bottom edge in lower area.
+  const openUpward = pos
+    ? pos.top > (typeof window !== "undefined" ? window.innerHeight * 0.58 : 400)
+    : isNarrow;
+
+  const positionedStyle = (() => {
+    if (!pos) return undefined;
+    if (openUpward) {
+      return { left: `${pos.left}px`, bottom: `${pos.bottom}px`, top: "auto" };
+    }
+    return { left: `${pos.left}px`, top: `${pos.top}px`, bottom: "auto" };
+  })();
 
   const onDragPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -245,9 +272,17 @@ export function FloatingToolbox() {
       suppressClick.current = true;
       setDragging(true);
     }
+    const el = navRef.current;
+    const h = el?.offsetHeight ?? 34;
+    const rawTop = st.originTop + dy;
     const next = clampPos(
-      { left: st.originLeft + dx, top: st.originTop + dy },
-      navRef.current,
+      {
+        left: st.originLeft + dx,
+        top: rawTop,
+        bottom:
+          typeof window !== "undefined" ? window.innerHeight - (rawTop + h) : EDGE_PAD,
+      },
+      el,
     );
     setPos(next);
   };
@@ -267,7 +302,6 @@ export function FloatingToolbox() {
         if (curr) savePos(curr);
         return curr;
       });
-      // Prevent the click event fired right after pointerup from toggling.
       window.setTimeout(() => {
         suppressClick.current = false;
       }, 0);
@@ -293,73 +327,74 @@ export function FloatingToolbox() {
     savePos(null);
   };
 
+  const toggleButton = (
+    <button
+      type="button"
+      className="cr-toolbox-toggle"
+      onClick={toggle}
+      onPointerDown={onDragPointerDown}
+      onPointerMove={onDragPointerMove}
+      onPointerUp={onDragPointerUp}
+      onPointerCancel={onDragPointerUp}
+      onDoubleClick={resetPosition}
+      aria-expanded={!minimized}
+      aria-label={minimized ? "Expand quick tools" : "Collapse quick tools"}
+      title={
+        minimized
+          ? "Click to open · Drag to move · Double-click to reset"
+          : "Click to collapse · Drag to move · Double-click to reset"
+      }
+    >
+      <span className="cr-toolbox-toggle-left">
+        <GripIcon />
+        <span>{minimized ? "Tools" : "Collapse"}</span>
+      </span>
+      <ChevronIcon down={openUpward ? !minimized : minimized} />
+    </button>
+  );
+
+  const listBlock = !minimized && (
+    <div className="cr-toolbox-list">
+      {ITEMS.map(({ to, label, Icon }) => {
+        const active = normalized === to;
+        return (
+          <Link
+            key={to}
+            to={to}
+            onClick={() => hapticTap()}
+            className={`cr-toolbox-link${active ? " is-active" : ""}`}
+            aria-current={active ? "page" : undefined}
+          >
+            <Icon />
+            <span>{label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+
   return (
     <nav
       ref={navRef}
-      style={pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : undefined}
+      style={positionedStyle}
       className={`cr-toolbox${minimized ? " is-minimized" : ""}${
         pos ? " is-positioned" : ""
-      }${dragging ? " is-dragging" : ""}`}
+      }${dragging ? " is-dragging" : ""}${scrolling && !dragging ? " is-scrolling" : ""}`}
       aria-label="Quick tools"
     >
-      {!minimized && (
+      {openUpward ? (
         <>
-          <div
-            className="cr-toolbox-dragbar"
-            onPointerDown={onDragPointerDown}
-            onPointerMove={onDragPointerMove}
-            onPointerUp={onDragPointerUp}
-            onPointerCancel={onDragPointerUp}
-            onDoubleClick={resetPosition}
-            title="Drag to move · Double-click to reset"
-          >
-            <span>Tools</span>
-            <GripIcon />
-          </div>
-          <div className="cr-toolbox-list">
-            {ITEMS.map(({ to, label, Icon }) => {
-              const active = normalized === to;
-              return (
-                <Link
-                  key={to}
-                  to={to}
-                  onClick={() => hapticTap()}
-                  className={`cr-toolbox-link${active ? " is-active" : ""}`}
-                  aria-current={active ? "page" : undefined}
-                >
-                  <Icon />
-                  <span>{label}</span>
-                </Link>
-              );
-            })}
-          </div>
-          <span className="cr-toolbox-divider" aria-hidden="true" />
+          {listBlock}
+          {!minimized && <span className="cr-toolbox-divider" aria-hidden="true" />}
+          {toggleButton}
+        </>
+      ) : (
+        <>
+          {toggleButton}
+          {!minimized && <span className="cr-toolbox-divider" aria-hidden="true" />}
+          {listBlock}
         </>
       )}
-
-      <button
-        type="button"
-        className="cr-toolbox-toggle"
-        onClick={toggle}
-        onPointerDown={onDragPointerDown}
-        onPointerMove={onDragPointerMove}
-        onPointerUp={onDragPointerUp}
-        onPointerCancel={onDragPointerUp}
-        onDoubleClick={resetPosition}
-        aria-expanded={!minimized}
-        aria-label={minimized ? "Expand quick tools" : "Collapse quick tools"}
-        title={
-          minimized
-            ? "Click to open · Drag to move · Double-click to reset"
-            : "Click to collapse · Drag to move"
-        }
-      >
-        <span className="cr-toolbox-toggle-left">
-          {minimized ? <GripIcon /> : <GridIcon />}
-          <span>{minimized ? "Tools" : "Collapse"}</span>
-        </span>
-        <ChevronIcon up={minimized} />
-      </button>
     </nav>
   );
 }
