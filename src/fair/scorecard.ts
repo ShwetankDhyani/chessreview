@@ -156,5 +156,21 @@ export function scorecard(d: Data): Scorecard {
           : grade <= 7
             ? "The play cleared its rating bar on several measures at once, across games. Only the platform can confirm what happened off the board."
             : "Every measure we check — accuracy, agreement, mistakes and consistency — stood out together, repeatedly. Only the platform can confirm what happened off the board.";
-  return { level, grade, headline, verdict, findings, closest };
+  // A thin sample still gets a read, labeled as one.
+  const thin = report.tier === "thin";
+  const thinNote = thin
+    ? "First read on a thin sample (" +
+      report.n +
+      " games, " +
+      report.decisions +
+      " moves checked) — add more games before drawing conclusions. "
+    : "";
+  return {
+    level,
+    grade,
+    headline: thin ? "First read: " + headline : headline,
+    verdict: thinNote + verdict,
+    findings,
+    closest,
+  };
 }
