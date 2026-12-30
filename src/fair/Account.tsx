@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { playerProfile } from "./status";
 
 export type Source = { name: string; platform: string; speed: string };
 type Profile = {
@@ -13,15 +14,7 @@ export function Account({ source }: { source: Source }) {
   async function load() {
     setState("Looking up profile…");
     try {
-      const params = new URLSearchParams({
-        player: source.name.toLowerCase(),
-        platform: source.platform,
-        speed: source.speed,
-        view: "profile",
-      });
-      const result = await fetch("/api/game-import?" + params);
-      if (!result.ok) throw Error();
-      setRecord(await result.json());
+      setRecord(await playerProfile(source.platform, source.name));
     } catch {
       setState("Profile unavailable · Retry");
     }

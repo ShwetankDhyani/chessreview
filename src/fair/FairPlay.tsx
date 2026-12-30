@@ -7,6 +7,7 @@ import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, type Row } from "./scan";
+import { opponentStatus } from "./status";
 import "./fair.css";
 import Detective from "./Detective";
 import "./detect.css";
@@ -475,28 +476,32 @@ export default function FairPlay() {
         else setTrace(r);
         F(f);
       });
-      // Public account-status sweep for every opponent in the scan.
-      if (!sample && platform !== "PGN" && lastRows.length && !a.signal.aborted)
-        fetch(
-          "/api/game-import?view=opponents&platform=" +
-            encodeURIComponent(platform) +
-            "&names=" +
-            encodeURIComponent(
-              [
-                ...new Set(
-                  lastRows.map((r) => r.opponent.toLowerCase()),
-                ),
-              ]
-                .filter((n) => /^[-a-z0-9_]{2,30}$/.test(n))
-                .slice(0, 40)
-                .join(","),
-            ),
-        )
-          .then((r) => (r.ok ? r.json() : {}))
-          .then((record: Record<string, string>) => {
-            if (!a.signal.aborted) setBans(record);
+      // Public account-status sweep for every opponent in the scan, straight
+      // from the visitor's browser with the server proxy as a fallback.
+      if (!sample && platform !== "PGN" && lastRows.length && !a.signal.aborted) {
+        const names = [
+          ...new Set(lastRows.map((r) => r.opponent.toLowerCase())),
+        ].filter((n) => /^[-a-z0-9_]{2,30}$/.test(n));
+        opponentStatus(platform, names.slice(0, 40), a.signal)
+          .then(({ statuses, failed }) => {
+            if (a.signal.aborted) return;
+            setBans(statuses);
+            if (failed.length)
+              fetch(
+                "/api/game-import?view=opponents&platform=" +
+                  encodeURIComponent(platform) +
+                  "&names=" +
+                  encodeURIComponent(failed.slice(0, 40).join(",")),
+              )
+                .then((r) => (r.ok ? r.json() : {}))
+                .then((record: Record<string, string>) => {
+                  if (!a.signal.aborted)
+                    setBans((b) => ({ ...b, ...record }));
+                })
+                .catch(() => {});
           })
           .catch(() => {});
+      }
     } catch (e) {
       R([]);
       E(
