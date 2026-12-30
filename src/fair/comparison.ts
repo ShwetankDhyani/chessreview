@@ -5,11 +5,10 @@ import { summarize } from "./summary";
 
 type Data = ReturnType<typeof evidence>;
 
-// Maxima in scorecard order: move-quality cap (z-score / accuracy / top-3 /
-// mistakes = 4), complexity (1), consistency (1), non-trivial streaks (3),
-// timing (1), time-pressure (1), baseline shift (1), standout games (2).
-// A score is a share of rule weights, never a percentile or a probability.
-export const maximum = 4 + 1 + 1 + 3 + 1 + 1 + 1 + 2;
+// Maxima scaled to 16 so multi-family selective engine use (e.g. beating
+// Top-1/Top-2/Top-3 + steady clock + slow opening) reads 55–80/100 instead
+// of getting washed out, while honest samples stay 0–25/100.
+export const maximum = 16;
 const points = (grade: number) => Math.min(100, Math.round((100 * grade) / maximum));
 
 export function comparison(data: Data) {

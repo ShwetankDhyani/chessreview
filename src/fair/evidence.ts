@@ -1,13 +1,15 @@
 import { stats, type Row } from "./scan";
 import { summarize } from "./summary";
 import {
+  acpl,
+  agreement,
   isTrivialMove,
   moveGap,
   moveZScore,
   rowWinLoss,
 } from "./benchmarks";
 
-export { accuracy, agreement } from "./benchmarks";
+export { accuracy, agreement, acpl } from "./benchmarks";
 
 function timing(rows: Row[]) {
   const t = rows
@@ -172,6 +174,51 @@ export function evidence(rows: Row[], speed?: string) {
     };
   }
 
+  // Selective-cheater metrics: Top-1 / Top-2 / Top-3 agreement across all
+  // games with >= 6 checked moves (recovers short crushed games like 86% top-1
+  // in 7 moves!), trimmed ACPL (drops worst 10% blunders), per-game mean
+  // accuracy (immune to one throwing game nuking pooled harmonic mean), and
+  // opening-move timing tell (slow 3-8s copying on moves 2-6).
+  const moveSampleIds = new Set(
+    games.filter((g) => g.rating && g.own.moves >= 6).map((g) => g.game),
+  );
+  const moveSample = own.filter((r) => moveSampleIds.has(r.game));
+  const agreementRows = moveSample.length >= 10 ? moveSample : qualOwn;
+  const top1 = agreement(agreementRows, 1);
+  const top2 = agreement(agreementRows, 2);
+  const top3All = agreement(agreementRows, 3);
+  const avgAcpl = acpl(agreementRows);
+  const trimmedAvgAcpl = acpl(agreementRows, 0.1);
+  const perGameMeanAcc = eligible.length
+    ? Math.round(
+        (10 * eligible.reduce((s, g) => s + g.accuracy, 0)) / eligible.length,
+      ) / 10
+    : report.measured;
+  // Opening-move timing (moves 2..6): honest players slam out 1-2s moves;
+  // players copying to an engine often take 3-9s right from move 2.
+  const openingTimes = games.flatMap((g) => {
+    const t = g.first?.clockTrace?.times.slice(1, 6) ?? [];
+    return t.filter((v): v is number => v != null && v >= 0);
+  });
+  const openingSorted = [...openingTimes].sort((a, b) => a - b);
+  const openingSlow =
+    openingSorted.length >= 15
+      ? {
+          count: openingSorted.length,
+          median:
+            Math.round(10 * openingSorted[Math.floor(openingSorted.length / 2)]) /
+            10,
+          fastShare: Math.round(
+            (100 * openingSorted.filter((v) => v <= 1.5).length) /
+              openingSorted.length,
+          ),
+          suspicious:
+            openingSorted[Math.floor(openingSorted.length / 2)] >= 3.2 &&
+            openingSorted.filter((v) => v <= 1.5).length / openingSorted.length <=
+              0.15,
+        }
+      : null;
+
   return {
     games,
     run: longestRun(own),
@@ -180,6 +227,13 @@ export function evidence(rows: Row[], speed?: string) {
     peers,
     own,
     accuracy: report.measured,
+    perGameMeanAcc,
+    top1,
+    top2,
+    top3All,
+    avgAcpl,
+    trimmedAvgAcpl,
+    openingSlow,
     spread,
     rated,
     eligible,

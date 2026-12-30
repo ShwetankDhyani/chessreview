@@ -67,6 +67,55 @@ export function Strength({ review }: { review: Review }) {
   );
 }
 
+type RangeCard = {
+  label: string;
+  value: string;
+  rangeLabel: string;
+  actual?: number;
+  low?: number;
+  high?: number;
+  min?: number;
+  max?: number;
+  invert?: boolean;
+  status: "clean" | "watch" | "flag";
+  help: string;
+};
+
+function RangeBar({
+  actual,
+  low,
+  high,
+  min = 0,
+  max = 100,
+  status,
+}: {
+  actual: number;
+  low: number;
+  high: number;
+  min?: number;
+  max?: number;
+  status: "clean" | "watch" | "flag";
+}) {
+  const span = Math.max(1, max - min);
+  const pct = (v: number) => Math.max(0, Math.min(100, ((v - min) * 100) / span));
+  return (
+    <div className="diag-bar" aria-hidden="true">
+      <div
+        className="diag-normal"
+        style={{
+          left: pct(low) + "%",
+          width: Math.max(4, pct(high) - pct(low)) + "%",
+        }}
+      />
+      <i
+        className="diag-dot"
+        data-status={status}
+        style={{ left: pct(actual) + "%" }}
+      />
+    </div>
+  );
+}
+
 export function VerdictChecklist({
   review,
   speed,
@@ -75,96 +124,168 @@ export function VerdictChecklist({
   speed: string;
 }) {
   if (!review.range) return null;
-  const { report, metrics, card, eligible } = review;
-  const acc = metrics.find((m) => m.name === "Accuracy");
-  const mist = metrics.find((m) => m.name === "Big mistakes");
-  const accDiff = acc ? acc.actual - acc.estimate : 0;
-  const mistDiff = mist ? mist.estimate - mist.actual : 0; // positive = fewer blunders than expected
+  const { report, card, eligible } = review;
+  const bar = report.bar;
+  if (!bar) return null;
 
-  const accStatus =
-    accDiff >= 10 ? "flag" : accDiff >= 5 ? "watch" : "clean";
-  const mistStatus =
-    mistDiff >= 8 ? "flag" : mistDiff >= 4 ? "watch" : "clean";
+  const t1 = eligible.top1 ?? 0;
+  const t2 = eligible.top2 ?? 0;
+  const t3 = eligible.top3All ?? 0;
+  const acplVal = eligible.trimmedAvgAcpl ?? eligible.avgAcpl ?? 0;
+  const accVal = eligible.perGameMeanAcc ?? report.measured ?? 0;
+  const gamePct = report.percent ?? 0;
+
+  const statusHigh = (v: number, est: number, band: number, strong: number) =>
+    v >= est + strong ? "flag" : v >= est + band ? "watch" : "clean";
+  const statusLow = (v: number, est: number, band: number, strong: number) =>
+    v <= est - strong ? "flag" : v <= est - band ? "watch" : "clean";
 
   const hasClockFinding = card.findings.some(
-    (f) => f.key === "timing" && f.weight > 0,
+    (f) => (f.key === "timing" || f.key === "opening-pace") && f.weight > 0,
   );
-  const clockStatus = hasClockFinding
-    ? "watch"
-    : eligible.fastBest && eligible.fastBest.ratio <= 0.4 && eligible.fastBest.quick <= 4
-      ? "watch"
-      : "clean";
-  const clockText = hasClockFinding
-    ? "Unusually even or fast on best moves — worth a look."
-    : eligible.clock
-      ? "Thinking times look natural (nothing robotic detected)."
-      : "Not enough clock data in these games.";
-
-  const hasStreak = card.findings.some((f) => f.key === "streak");
-  const streakCount = card.clues.runs.length;
-  const gamePct = report.percent ?? 0;
-  const gamesStatus =
-    gamePct >= 75 || hasStreak
+  const clockStatus: "clean" | "watch" | "flag" =
+    hasClockFinding && card.clues.clock?.repeated && eligible.openingSlow?.suspicious
       ? "flag"
-      : gamePct >= 45 || streakCount >= 3
+      : hasClockFinding
+        ? "watch"
+        : "clean";
+  const clockValue =
+    card.clues.clock?.repeated && eligible.openingSlow?.suspicious
+      ? "Even & slow opening"
+      : card.clues.clock?.repeated
+        ? "Steadier than rivals"
+        : eligible.openingSlow?.suspicious
+          ? `Slow opening (${eligible.openingSlow.median.toFixed(1)}s)`
+          : eligible.clock
+            ? "Natural"
+            : "No clocks";
+  const clockHelp = card.clues.clock?.repeated
+    ? `Pace varied less than opponents in ${card.clues.clock.steadier} of ${card.clues.clock.total} games.`
+    : eligible.openingSlow?.suspicious
+      ? `Moves 2–6 took a median ${eligible.openingSlow.median.toFixed(1)}s (only ${eligible.openingSlow.fastShare}% quick moves).`
+      : "Humans think longer on hard moves and rush easy ones.";
+
+  const spread = eligible.spread;
+  const spreadStatus: "clean" | "watch" | "flag" =
+    spread != null && spread <= 4 && accVal >= bar.accuracy + 4
+      ? "flag"
+      : spread != null && spread <= 6 && accVal >= bar.accuracy + 3
         ? "watch"
         : "clean";
 
-  const items = [
+  const cards: RangeCard[] = [
     {
-      title: "Moves vs rating",
-      badge:
-        accStatus === "flag"
-          ? "Much stronger"
-          : accStatus === "watch"
-            ? "Above typical"
-            : "Normal",
-      status: accStatus,
-      detail: acc
-        ? `${acc.actual.toFixed(1)}% accuracy (typical for ${report.rating} ${speed}: ~${acc.estimate.toFixed(0)}%)`
-        : "Not enough rated moves to compare.",
+      label: "Top engine move",
+      value: `${t1.toFixed(1)}%`,
+      rangeLabel: `normal: ${Math.round(bar.top1 - 5)}–${Math.round(bar.top1 + 5)}%`,
+      actual: t1,
+      low: bar.top1 - 5,
+      high: bar.top1 + 5,
+      min: 10,
+      max: 75,
+      status: statusHigh(t1, bar.top1, 5, 8),
+      help: "How often they played Stockfish's #1 choice.",
     },
     {
-      title: "Blunders",
-      badge:
-        mistStatus === "flag"
-          ? "Very few"
-          : mistStatus === "watch"
-            ? "Fewer than usual"
-            : "Normal",
-      status: mistStatus,
-      detail: mist
-        ? `${mist.actual.toFixed(1)}% big mistakes (typical: ~${mist.estimate.toFixed(0)}%)`
-        : "Not enough rated moves to compare.",
+      label: "Top-2 moves",
+      value: `${t2.toFixed(1)}%`,
+      rangeLabel: `normal: ${Math.round(bar.top2 - 5.5)}–${Math.round(bar.top2 + 5.5)}%`,
+      actual: t2,
+      low: bar.top2 - 5.5,
+      high: bar.top2 + 5.5,
+      min: 20,
+      max: 88,
+      status: statusHigh(t2, bar.top2, 5.5, 9),
+      help: "How often their move was #1 or #2.",
     },
     {
-      title: "Clock & timing",
-      badge: clockStatus === "watch" ? "Watch" : "Normal",
+      label: "Top-3 moves",
+      value: `${t3.toFixed(1)}%`,
+      rangeLabel: `normal: ${Math.round(bar.top3 - 5.5)}–${Math.round(bar.top3 + 5.5)}%`,
+      actual: t3,
+      low: bar.top3 - 5.5,
+      high: bar.top3 + 5.5,
+      min: 30,
+      max: 95,
+      status: statusHigh(t3, bar.top3, 5.5, 9),
+      help: "How often their move was in the top three.",
+    },
+    {
+      label: "Mistake size (trimmed)",
+      value: `${(acplVal / 100).toFixed(2)} pawns`,
+      rangeLabel: `typical: ~${(bar.acpl / 100).toFixed(2)} pawns`,
+      actual: acplVal,
+      low: Math.max(10, bar.acpl - 10),
+      high: bar.acpl + 12,
+      min: 0,
+      max: 110,
+      status: statusLow(acplVal, bar.acpl, 12, 24),
+      help: "Average loss per move (drops worst 10% so 1 blunder can't hide engine play).",
+    },
+    {
+      label: "Per-game accuracy",
+      value: `${accVal.toFixed(1)}%`,
+      rangeLabel: `typical for ${report.rating} ${speed}: ~${Math.round(bar.accuracy)}%`,
+      actual: accVal,
+      low: bar.accuracy - 4,
+      high: bar.accuracy + 4,
+      min: 45,
+      max: 98,
+      status: statusHigh(accVal, bar.accuracy, 5, 10),
+      help: "Average accuracy across games (not crushed by one lost game).",
+    },
+    {
+      label: "Move timing",
+      value: clockValue,
+      rangeLabel: eligible.openingSlow
+        ? `opening median: ${eligible.openingSlow.median.toFixed(1)}s`
+        : "clock rhythm check",
       status: clockStatus,
-      detail: clockText,
+      help: clockHelp,
     },
     {
-      title: "Standout games & streaks",
-      badge:
-        gamesStatus === "flag"
-          ? "Unusual"
-          : gamesStatus === "watch"
-            ? "Some spikes"
-            : "Normal",
-      status: gamesStatus,
-      detail: `${report.flagged} of ${report.n} games (${gamePct}%) stood out. Under 20% is typical; 50%+ stands out.`,
+      label: "Consistency",
+      value: spread != null ? `${spread.toFixed(1)} pts` : "—",
+      rangeLabel: "typical swing: 7–14 pts",
+      status: spreadStatus,
+      help: "Everyone has good and bad games; tiny swing at high accuracy is unusual.",
+    },
+    {
+      label: "Standout games",
+      value: `${report.flagged} of ${report.n}`,
+      rangeLabel: `${gamePct}% · normal: under 20%`,
+      status: gamePct >= 50 ? "flag" : gamePct >= 25 ? "watch" : "clean",
+      help: "High count catches occasional assistance even when overall averages look normal.",
     },
   ];
 
   return (
-    <section className="plain-grid" aria-label="Plain-English summary checks">
-      {items.map((item) => (
-        <article key={item.title} className="plain-card" data-status={item.status}>
-          <div>
-            <b>{item.title}</b>
-            <span data-status={item.status}>{item.badge}</span>
+    <section className="diag-grid" aria-label="Diagnostic metrics with normal ranges">
+      {cards.map((c) => (
+        <article key={c.label} className="diag-card" data-status={c.status}>
+          <div className="diag-top">
+            <span>{c.label}</span>
+            <em data-status={c.status}>
+              {c.status === "flag"
+                ? "High"
+                : c.status === "watch"
+                  ? "Watch"
+                  : "Normal"}
+            </em>
           </div>
-          <p>{item.detail}</p>
+          <strong>{c.value}</strong>
+          <small>{c.rangeLabel}</small>
+          {c.actual != null && c.low != null && c.high != null && (
+            <RangeBar
+              actual={c.actual}
+              low={c.low}
+              high={c.high}
+              min={c.min}
+              max={c.max}
+              status={c.status}
+            />
+          )}
+          <p>{c.help}</p>
         </article>
       ))}
     </section>

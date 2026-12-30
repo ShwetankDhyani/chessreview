@@ -21,6 +21,26 @@ const ACCURACY: Point[] = [
   [2800, 84],
   [3200, 87],
 ];
+const TOP1: Point[] = [
+  [400, 18],
+  [800, 24],
+  [1200, 29],
+  [1600, 33],
+  [2000, 37],
+  [2400, 43],
+  [2800, 49],
+  [3200, 56],
+];
+const TOP2: Point[] = [
+  [400, 28],
+  [800, 38],
+  [1200, 45],
+  [1600, 50],
+  [2000, 55],
+  [2400, 62],
+  [2800, 69],
+  [3200, 76],
+];
 const TOP3: Point[] = [
   [400, 34],
   [800, 46],
@@ -30,6 +50,17 @@ const TOP3: Point[] = [
   [2400, 70],
   [2800, 76],
   [3200, 82],
+];
+// Average pawn loss (in centipawns) on depth-10 non-decided positions.
+const ACPL: Point[] = [
+  [400, 105],
+  [800, 86],
+  [1200, 74],
+  [1600, 64],
+  [2000, 53],
+  [2400, 42],
+  [2800, 33],
+  [3200, 25],
 ];
 // Share of moves that give up at least a pawn (loss >= 100cp) on depth-10
 // Stockfish 10 WASM (non-decided positions only). Real ~1820 rapid players
@@ -52,7 +83,12 @@ const SPEED_OFFSETS: Record<
 > = {
   bullet: [-4, -5, 4],
   blitz: [0, 0, 0],
-  rapid: [2, 4, -2],
+  rapid: [2, 2, -2],
+};
+const TOP_SPEED_DELTA: Record<string, [t1: number, t2: number, acpl: number]> = {
+  bullet: [-3, -4, 10],
+  blitz: [0, 0, 0],
+  rapid: [2, 2, -4],
 };
 // Expected mean win-% loss per decision (0..100 scale) and per-move SD
 // calibrated against rating, for Ken Regan-inspired z-scoring.
@@ -103,6 +139,7 @@ export function expected(
   opponentRating?: number | null,
 ) {
   const [da, dt, dm] = SPEED_OFFSETS[speed] || SPEED_OFFSETS.blitz;
+  const [d1, d2, dacpl] = TOP_SPEED_DELTA[speed] || TOP_SPEED_DELTA.blitz;
   // Conservative opponent-strength adjustment: beating a weaker opponent
   // naturally inflates accuracy and lowers blunder rate slightly.
   const diff =
@@ -114,9 +151,21 @@ export function expected(
   const oppMist = -diff * 0.006;
   return {
     accuracy: Math.max(30, Math.min(98, interpolate(ACCURACY, rating) + da + oppAcc)),
+    top1: Math.max(12, Math.min(80, interpolate(TOP1, rating) + d1 + diff * 0.005)),
+    top2: Math.max(20, Math.min(90, interpolate(TOP2, rating) + d2 + diff * 0.007)),
     top3: Math.max(20, Math.min(96, interpolate(TOP3, rating) + dt + oppTop3)),
+    acpl: Math.max(12, Math.min(130, interpolate(ACPL, rating) + dacpl - diff * 0.02)),
     mistakes: Math.max(1, Math.min(45, interpolate(MISTAKES, rating) + dm + oppMist)),
   };
+}
+
+/** Average centipawn loss, optionally trimmed (drops worst 10% so 1-2 blunders can't mask selective cheating). */
+export function acpl(rows: Row[], trim = 0): number | null {
+  if (!rows.length) return null;
+  const sorted = rows.map((r) => r.loss).sort((a, b) => a - b);
+  const cut = trim > 0 ? Math.floor(sorted.length * trim) : 0;
+  const slice = cut > 0 && sorted.length - cut >= 5 ? sorted.slice(0, sorted.length - cut) : sorted;
+  return Math.round(slice.reduce((a, b) => a + b, 0) / slice.length);
 }
 
 /**

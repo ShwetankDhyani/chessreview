@@ -8,7 +8,12 @@ import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, splitPgns, ImportPaused, type Row } from "./scan";
-import { accountStatus, opponentStatus, statusLabel } from "./status";
+import {
+  accountContext,
+  opponentStatus,
+  statusLabel,
+  type AccountContext,
+} from "./status";
 import { comparison } from "./comparison";
 import {
   Strength,
@@ -35,6 +40,7 @@ function Report({
   onReset,
   expand,
   playerBan,
+  playerCtx,
 }: {
   source?: Source;
   received: number;
@@ -44,6 +50,7 @@ function Report({
   expand?: () => void;
 
   playerBan: string | null;
+  playerCtx?: AccountContext | null;
 }) {
   const [bans, setBans] = useState<Record<string, string>>({});
   const [lookup, setLookup] = useState("");
@@ -186,6 +193,34 @@ function Report({
           )}
         </div>
       )}
+      {source &&
+        playerCtx &&
+        (playerCtx.ageDays != null ||
+          playerCtx.games != null ||
+          playerCtx.winRate != null) && (
+          <div className="case-context">
+            <b>Context</b>
+            <span>
+              {[
+                playerCtx.ageDays != null
+                  ? `Account is ${playerCtx.ageDays} days old`
+                  : null,
+                playerCtx.games != null
+                  ? `${playerCtx.games.toLocaleString()} ${source.speed} games`
+                  : null,
+                playerCtx.winRate != null
+                  ? `${playerCtx.winRate}% win rate`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              {(playerCtx.ageDays != null && playerCtx.ageDays < 90) ||
+              (playerCtx.winRate != null && playerCtx.winRate >= 65)
+                ? " — worth weighing alongside the numbers (new accounts can also be returning players or smurfs)."
+                : ""}
+            </span>
+          </div>
+        )}
       <div className="fp-answer" data-level={!range ? "limited" : card.level}>
         <div>
           <small>
@@ -662,6 +697,7 @@ export default function FairPlay() {
   const [source, setSource] = useState<Source>();
 
   const [playerBan, setPlayerBan] = useState<string | null>(null);
+  const [playerCtx, setPlayerCtx] = useState<AccountContext | null>(null);
   const [canExpand, setCanExpand] = useState(false);
   const [busy, B] = useState(false),
     [progress, F] = useState(0),
@@ -695,6 +731,7 @@ export default function FairPlay() {
     setTrace([]);
 
     setPlayerBan(null);
+    setPlayerCtx(null);
     B(true);
     E("");
     F(0);
@@ -715,8 +752,10 @@ export default function FairPlay() {
           : await games(user, platform, speed, limit, a.signal);
       if (expanding) R([]);
       if (!sample && platform !== "PGN") {
-        accountStatus(platform, user, a.signal).then((status) => {
-          if (!a.signal.aborted) setPlayerBan(status ?? "unavailable");
+        accountContext(platform, user, speed, a.signal).then((ctx) => {
+          if (a.signal.aborted) return;
+          setPlayerCtx(ctx);
+          setPlayerBan(ctx.status ?? "unavailable");
         });
       }
       setReceived(list.length);
@@ -950,6 +989,7 @@ export default function FairPlay() {
             rows={rows}
             title={title}
             playerBan={playerBan}
+            playerCtx={playerCtx}
             onReset={() => {
               ref.current?.abort();
               R([]);
