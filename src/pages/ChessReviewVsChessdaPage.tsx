@@ -11,12 +11,12 @@ const FAQ = [
   {
     question: "Are ChessReview and Chessda the same kind of tool?",
     answer:
-      "Both offer free browser-based game reviews with Stockfish-style analysis and no account wall. ChessReview also includes head-to-head form prep (H2H) and a club-player coaching voice around the review.",
+      "Both offer free browser-based game reviews with Stockfish-style analysis and no account wall. ChessReview also includes a 10-factor Match Predictor, Cheat Detect, and a club-player coaching voice around the review.",
   },
   {
     question: "Why choose ChessReview?",
     answer:
-      "Use ChessReview when you want H2H opponent prep plus readable post-game reviews in one place — free, unlimited, and no account required.",
+      "Use ChessReview when you want Match Predictor, Cheat Detect, and readable post-game reviews in one place — free, unlimited, and no account required.",
   },
 ];
 
@@ -64,7 +64,7 @@ export default function ChessReviewVsChessdaPage() {
                 ["Review core", "Classifications, accuracy, eval graph, lines", "Classifications, accuracy, eval graph, coach notes"],
                 ["Engine story", "Stockfish in the browser", "Stockfish in the browser (they advertise SF18)"],
                 ["3D Board view", "Yes (Realistic OTB Staunton)", "No (2D only)"],
-                ["Unique angle", "H2H form prep + club coaching UI", "Username-first SaaS-style shell"],
+                ["Unique angle", "Match Predictor + Cheat Detect + club coaching UI", "Username-first SaaS-style shell"],
                 ["Privacy pitch", "Review in-browser; share links optional", "Local analysis emphasized"],
               ].map(([topic, left, right]) => (
                 <tr key={topic} className="border-t border-chess-border/60">
@@ -85,10 +85,10 @@ export default function ChessReviewVsChessdaPage() {
       <MarketingSection title="Where ChessReview leans in">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <Link to="/h2h" className="font-semibold text-chess-accent hover:underline">
-              H2H
+            <Link to="/predictor" className="font-semibold text-chess-accent hover:underline">
+              Match Predictor
             </Link>{" "}
-            — recent-form prep before you face someone again
+            — 10-factor Win / Draw / Loss odds before you face someone again
           </li>
           <li>Review UI aimed at club and amateur players, not only engine dumps</li>
           <li>

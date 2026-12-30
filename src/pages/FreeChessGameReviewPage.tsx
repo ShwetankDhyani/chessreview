@@ -63,9 +63,9 @@ export default function FreeChessGameReviewPage() {
           <li>Stockfish engine lines in your browser</li>
           <li>Optional Chess.com / Lichess username to pull recent games</li>
           <li>
-            Head-to-head prep when you want form before a rematch — see{" "}
-            <Link to="/h2h" className="font-semibold text-chess-accent hover:underline">
-              H2H
+            Head-to-head odds before a rematch — see{" "}
+            <Link to="/predictor" className="font-semibold text-chess-accent hover:underline">
+              Match Predictor
             </Link>
           </li>
         </ul>

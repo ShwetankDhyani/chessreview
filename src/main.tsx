@@ -3,23 +3,23 @@ import ReactDOM from "react-dom/client";
 import { Analytics } from "@vercel/analytics/react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { UserShell } from "./components/UserShell";
-import AdminPage from "./pages/AdminPage";
-import SharePage from "./pages/SharePage";
-import PrivacyPage from "./pages/PrivacyPage";
-import AboutPage from "./pages/AboutPage";
-import BlogPage from "./pages/BlogPage";
-import BlogPostPage from "./pages/BlogPostPage";
-import PrepPage from "./pages/PrepPage";
+const AdminPage = React.lazy(() => import("./pages/AdminPage"));
+const SharePage = React.lazy(() => import("./pages/SharePage"));
+const PrivacyPage = React.lazy(() => import("./pages/PrivacyPage"));
+const AboutPage = React.lazy(() => import("./pages/AboutPage"));
+const BlogPage = React.lazy(() => import("./pages/BlogPage"));
+const BlogPostPage = React.lazy(() => import("./pages/BlogPostPage"));
+const PrepPage = React.lazy(() => import("./pages/PrepPage"));
 const MatchPredictor = React.lazy(() => import("./predictor/MatchPredictor"));
-import NotFoundPage from "./pages/NotFoundPage";
-import FreeChessGameReviewPage from "./pages/FreeChessGameReviewPage";
-import FreeVsChesscomPage from "./pages/FreeVsChesscomPage";
-import ChessReviewVsChessdaPage from "./pages/ChessReviewVsChessdaPage";
-import LearnHubPage from "./pages/LearnHubPage";
-import LearnArticlePage from "./pages/LearnArticlePage";
-import OtbBoardPrototypePage from "./pages/OtbBoardPrototypePage";
-import ResourcesPage from "./pages/ResourcesPage";
-import AffiliateDisclosurePage from "./pages/AffiliateDisclosurePage";
+const NotFoundPage = React.lazy(() => import("./pages/NotFoundPage"));
+const FreeChessGameReviewPage = React.lazy(() => import("./pages/FreeChessGameReviewPage"));
+const FreeVsChesscomPage = React.lazy(() => import("./pages/FreeVsChesscomPage"));
+const ChessReviewVsChessdaPage = React.lazy(() => import("./pages/ChessReviewVsChessdaPage"));
+const LearnHubPage = React.lazy(() => import("./pages/LearnHubPage"));
+const LearnArticlePage = React.lazy(() => import("./pages/LearnArticlePage"));
+const OtbBoardPrototypePage = React.lazy(() => import("./pages/OtbBoardPrototypePage"));
+const ResourcesPage = React.lazy(() => import("./pages/ResourcesPage"));
+const AffiliateDisclosurePage = React.lazy(() => import("./pages/AffiliateDisclosurePage"));
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppCrashScreen } from "./components/AppCrashScreen";
 import { installGlobalErrorHandlers } from "./utils/globalErrorHandlers";
@@ -71,7 +71,8 @@ function Root() {
     >
       <BrowserRouter>
         <RoutedErrorBoundary>
-          <Routes>
+          <React.Suspense fallback={<RouteLoading label="ChessReview" />}>
+            <Routes>
             <Route path="/admin" element={<AdminPage />} />
             <Route element={<UserShell />}>
               <Route path="/" element={null} />
@@ -118,7 +119,8 @@ function Root() {
               <Route path="/r/:id" element={<SharePage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
-          </Routes>
+            </Routes>
+          </React.Suspense>
         </RoutedErrorBoundary>
         <Analytics />
       </BrowserRouter>

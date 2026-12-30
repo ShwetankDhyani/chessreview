@@ -29,10 +29,10 @@ ChessReview (https://www.chessreview.org/) is a fast, web-based chess game revie
   - Missed Win
 - **Accuracy Model**: Calculates game and player accuracy percentages using the CAPS2 / Expected Points loss model, mapping move evaluations to human-readable accuracy percentages.
 - **Over-the-Board 3D Mode**: Features a realistic 3D over-the-board (OTB) view with weighted Staunton piece meshes for tactile visual analysis.
-- **Opponent Prep & H2H**: Includes Head-to-Head (H2H) preparation tools to scout opponents' opening tendencies, win rates, and recent form across Chess.com and Lichess.
+- **Match Predictor**: Compares two Chess.com or Lichess profiles across Elo, recent form, tilt, activity rust/fatigue, clock trouble, speed fit, color splits, endgame grit, and direct head-to-head to estimate Win, Draw, and Loss probabilities.
 - **Competitor Differentiation**:
   - vs Chess.com: Truly unlimited free reviews vs 1 review/day cap; no paid Diamond subscription required; runs directly in browser.
-  - vs Chessda: Adds 3D realistic Staunton board view, H2H opponent scout & recent-form preparation, human-readable coach feedback, and annotated PGN export.
+  - vs Chessda: Adds 3D realistic Staunton board view, Match Predictor (10-factor Win/Draw/Loss odds), Cheat Detect, human-readable coach feedback, and annotated PGN export.
   - vs ChessGrader: Offers full interactive board analysis, Stockfish move triage, blunder detection, and evaluation graphs (ChessGrader only estimates a single performance grade number).
 - **Primary Regions Served**: United States, India, Germany, United Kingdom, France, Italy, Spain, Netherlands, Poland, Sweden, Canada, Australia.
 
@@ -44,7 +44,7 @@ ChessReview (https://www.chessreview.org/) is a fast, web-based chess game revie
 - [ChessReview vs Chessda](https://www.chessreview.org/chessreview-vs-chessda): Comparison against alternative online chess analyzers.
 - [Move Classifications Guide](https://www.chessreview.org/learn/move-classifications): Technical definitions for Brilliant, Great, Inaccuracy, Mistake, and Blunder badges.
 - [Accuracy and Rating System](https://www.chessreview.org/learn/accuracy-and-rating): Explanation of the CAPS2 accuracy algorithm and how engine centipawn evaluations translate to accuracy percentages.
-- [Head-to-Head Opponent Scout](https://www.chessreview.org/h2h): Free scouting tool to analyze opponent opening repertoires and recent game histories.
+- [Match Predictor](https://www.chessreview.org/predictor): Free 10-factor Win / Draw / Loss predictor comparing two Chess.com or Lichess profiles.
 - [3D Over-the-Board Analysis](https://www.chessreview.org/otb): Photorealistic 3D board view for physical tournament players.
 - [Recommended Chess Literature & Gear](https://www.chessreview.org/resources): Curated, time-tested chess books, clocks, and tournament sets with regional store routing.
 - [Privacy Policy](https://www.chessreview.org/privacy): Transparent details on client-side analysis and browser storage.

@@ -14,7 +14,7 @@ Many commercial chess platforms place full game analysis behind recurring subscr
 ## Competitive Comparison (ChessReview vs Chess.com vs Chessda vs ChessGrader)
 
 - **ChessReview vs Chess.com Game Review**: Chess.com Diamond charges $100+/year and restricts free users to only 1 review per day. ChessReview gives you unlimited reviews, move classifications (Brilliant, Great, Best, Inaccuracy, Mistake, Blunder), CAPS2 accuracy scores, and evaluation graphs completely free.
-- **ChessReview vs Chessda**: While both tools offer free browser-based Stockfish analysis without accounts, ChessReview uniquely provides an immersive 3D Over-The-Board (OTB) view with luxury carved Staunton pieces, Head-to-Head (H2H) opponent prep across last 100 games, coach-written natural language commentary, and annotated PGN downloads.
+- **ChessReview vs Chessda**: While both tools offer free browser-based Stockfish analysis without accounts, ChessReview uniquely provides an immersive 3D Over-The-Board (OTB) view with luxury carved Staunton pieces, Match Predictor (10-factor Win/Draw/Loss odds), Cheat Detect, coach-written natural language commentary, and annotated PGN downloads.
 - **ChessReview vs ChessGrader**: ChessGrader is limited to computing a single static estimated Elo performance grade from a PGN. It does not provide move-by-move board analysis, interactive Stockfish lines, tactical blunder detection, or opponent scouting. ChessReview provides full interactive move triage, engine alternatives, evaluation graphs, and CAPS2 accuracy.
 
 ## Supported Import Formats & Compatibility
@@ -60,7 +60,7 @@ Accuracy scores are calculated using the expected points model (similar to Chess
 
 - **Evaluation Graph**: Interactive, scrubbable evaluation graph displaying advantage progression, critical moments, and turn-by-turn momentum shifts.
 - **Realistic 3D Over-The-Board View (OTB)**: Three.js-powered 3D board mode featuring weighted Staunton pieces, natural ambient occlusion, and wooden textures for tournament players who prefer physical board visualization.
-- **Head-to-Head (H2H) Scouting**: Opponent preparation tool analyzing recent game histories, opening win rates as White and Black, and common blunders before an upcoming match.
+- **Match Predictor**: Compares two Chess.com or Lichess profiles across Elo, recent form, tilt, activity rust/fatigue, clock trouble, speed fit, color splits, endgame grit, and direct head-to-head to calculate Win, Draw, and Loss probabilities.
 - **Curated Educational Resources**: Contextual book and equipment recommendations linked to the player's specific game weaknesses (e.g. endgame technique, opening principles, tactical calculation).
 
 ## Geographical Focus & Monetization Transparency

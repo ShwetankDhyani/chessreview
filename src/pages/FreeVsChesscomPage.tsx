@@ -67,7 +67,7 @@ export default function FreeVsChesscomPage() {
                 ["Account", "Required on Chess.com", "Not required"],
                 ["Import", "Your Chess.com games", "Chess.com, Lichess, or PGN"],
                 ["Engine feel", "Polished coach report", "Stockfish lines + classifications"],
-                ["Extra", "Platform ecosystem", "H2H opponent prep + 3D OTB board"], 
+                ["Extra", "Platform ecosystem", "Match Predictor + Cheat Detect + 3D OTB board"], 
               ].map(([topic, left, right]) => (
                 <tr key={topic} className="border-t border-chess-border/60">
                   <td className="px-3 py-2 font-medium text-chess-text">{topic}</td>
@@ -80,15 +80,15 @@ export default function FreeVsChesscomPage() {
         </div>
         <p className="text-sm text-chess-subtext">
           Rematching the same opponent?{" "}
-          <Link to="/h2h" className="font-semibold text-chess-accent hover:underline">
-            Open H2H form prep
+          <Link to="/predictor" className="font-semibold text-chess-accent hover:underline">
+            Open Match Predictor
           </Link>
           .
         </p>
         <p className="text-xs text-chess-muted">
           Membership details can change on Chess.com; this page reflects the
           common free-vs-paid split players run into when they want more than
-          one polished review a day. For rematch prep, open H2H on ChessReview.
+          one polished review a day. For rematch odds, open Match Predictor on ChessReview.
         </p>
       </MarketingSection>
 
@@ -99,7 +99,7 @@ export default function FreeVsChesscomPage() {
           <Link to="/free-chess-game-review" className="font-semibold text-chess-accent hover:underline">
             ChessReview
           </Link>{" "}
-          when you want another free unlimited pass at the same PGN — or open H2H for form prep — clear
+          when you want another free unlimited pass at the same PGN — or open Match Predictor for rematch odds — clear
           classifications, accuracy, and engine lines without waiting on a daily
           gate.
         </p>
