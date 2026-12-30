@@ -77,11 +77,61 @@ export function Signals({ data: d }: { data: Data }) {
               Thinking time includes lag and rounding. A steady pace alone
               doesn’t show outside help.
             </p>
+            {d.fastBest && (
+              <p>
+                On big decisions they took {d.fastBest.quick.toFixed(1)}s when
+                they matched the engine’s move and {d.fastBest.slow.toFixed(1)}
+                s when they didn’t.
+              </p>
+            )}
           </>
         ) : (
           <p>
             We need at least ten clock readings. Some game exports leave them
             out.
+          </p>
+        )}
+      </div>
+      <div className="signal-chart">
+        <h3>How did they compare to their rating?</h3>
+        {d.report.bar ? (
+          <>
+            <p>
+              The fair bar for a {d.report.rating}-rated player in these games
+              comes from published platform statistics.
+            </p>
+            <dl>
+              <dt>Accuracy measured / expected</dt>
+              <dd>
+                {d.accuracy}% / {d.report.bar.accuracy}%
+              </dd>
+              <dt>Top 3 agreement / expected</dt>
+              <dd>
+                {pct(d.own, 3)} / {d.report.bar.top3}%
+              </dd>
+              <dt>Moves losing a pawn or more</dt>
+              <dd>
+                {d.report.own.moves
+                  ? Math.round(
+                      (100 * d.report.own.mistakes) / d.report.own.moves,
+                    ) + "%"
+                  : "—"}{" "}
+                / {d.report.bar.mistakes}%
+              </dd>
+              <dt>Played like a</dt>
+              <dd>
+                ~{d.report.playedLike}-rated player (rated {d.report.rating})
+              </dd>
+            </dl>
+            <p>
+              A single game above the bar can be an honest best game. What
+              stands out is clearing it repeatedly.
+            </p>
+          </>
+        ) : (
+          <p>
+            We need games with the player’s rating in their headers to set the
+            bar.
           </p>
         )}
       </div>
@@ -174,13 +224,15 @@ export function GameFiles({
   data,
   selected,
   choose,
+  bans = {},
 }: {
   data: Data;
   selected: number;
   choose: (id: number) => void;
+  bans?: Record<string, string>;
 }) {
   const [only, setOnly] = useState(false);
-  const highlights = data.games.filter((g) => g.gap);
+  const highlights = data.games.filter((g) => g.standout);
   return (
     <div className="game-files">
       <div className="fp-top">
@@ -194,8 +246,9 @@ export function GameFiles({
         )}
       </div>
       <p>
-        Pick a game to replay. A star marks a clear gap against a similarly
-        rated opponent.
+        Pick a game to replay. A star marks a game that clearly cleared the
+        player’s own rating bar. ⚑ marks an opponent whose account the platform
+        has closed.
       </p>
       <div className="game-columns">
         <span>Opponent</span>
@@ -207,30 +260,35 @@ export function GameFiles({
         <span>Accuracy</span>
       </div>
       <div className="game-table">
-        {(only ? highlights : data.games).map((g) => (
-          <button
-            key={g.game}
-            aria-pressed={selected === g.game}
-            onClick={() => choose(g.game)}
-          >
-            <span>
-              {g.gap && <i aria-label="Standout">★ </i>}
-              <b>{g.opponent}</b> {g.first.opponentRating || ""}
-              <small>
-                {g.first.date} ·{" "}
-                {g.comparable
-                  ? "Opponent matched " + g.other.rate + "%"
-                  : "No rating comparison"}
-              </small>
-            </span>
-            <span>{g.first.result}</span>
-            <span data-title="Moves">{g.own.moves}</span>
-            <span data-title="Best">{g.own.rate}%</span>
-            <span data-title="Top 3">{g.top3}%</span>
-            <span data-title="Loss¹">{g.loss}</span>
-            <span data-title="Accuracy">{g.accuracy}%</span>
-          </button>
-        ))}
+        {(only ? highlights : data.games).map((g) => {
+          const status = bans[g.opponent.toLowerCase()];
+          const banned = status === "fair_play" || status === "closed";
+          return (
+            <button
+              key={g.game}
+              aria-pressed={selected === g.game}
+              onClick={() => choose(g.game)}
+            >
+              <span>
+                {g.standout && <i aria-label="Standout">★ </i>}
+                {banned && <i aria-label="Account closed">⚑ </i>}
+                <b>{g.opponent}</b> {g.first?.opponentRating || ""}
+                <small>
+                  {g.first?.date} ·{" "}
+                  {g.comparable
+                    ? "Opponent matched " + g.other.rate + "%"
+                    : "No rating comparison"}
+                </small>
+              </span>
+              <span>{g.first?.result}</span>
+              <span data-title="Moves">{g.own.moves}</span>
+              <span data-title="Best">{g.own.rate}%</span>
+              <span data-title="Top 3">{g.top3}%</span>
+              <span data-title="Loss¹">{g.loss}</span>
+              <span data-title="Accuracy">{g.accuracy}%</span>
+            </button>
+          );
+        })}
       </div>
       <p>
         ¹ Average loss in hundredths of a pawn. Lower is better. Accuracy is
@@ -292,12 +350,17 @@ export function CopySummary({
   data,
   title,
   heading,
+  bans = {},
 }: {
   data: Data;
   title: string;
   heading: string;
+  bans?: Record<string, string>;
 }) {
   const [state, set] = useState("");
+  const banned = Object.entries(bans).filter(
+    ([, status]) => status === "fair_play" || status === "closed",
+  );
   const text = [
     title,
     heading,
@@ -307,15 +370,33 @@ export function CopySummary({
       data.own.length +
       " moves checked",
     data.report.n
-      ? "Games with a clear gap: " +
+      ? "Games above their rating bar: " +
         data.report.flagged +
         " of " +
         data.report.n +
         "."
-      : "No comparable games.",
+      : "No qualifying games.",
+    data.report.playedLike != null && data.report.rating != null
+      ? "Rated around " +
+          data.report.rating +
+          ", played like ~" +
+          data.report.playedLike +
+          "."
+      : "",
+    banned.length
+      ? "Opponents since closed by the platform: " +
+          banned
+            .map(([name, status]) =>
+              status === "fair_play" ? name + " (fair play)" : name,
+            )
+            .join(", ") +
+          "."
+      : "",
     "Moves alone can’t prove cheating.",
     "https://www.chessreview.org/chess-cheat-detection",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
   return (
     <>
       <button

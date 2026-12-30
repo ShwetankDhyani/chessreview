@@ -24,6 +24,7 @@ function Report({
   title,
   onReset,
   expand,
+  bans,
 }: {
   source?: Source;
   received: number;
@@ -31,8 +32,9 @@ function Report({
   title: string;
   onReset: () => void;
   expand?: () => void;
+  bans: Record<string, string>;
 }) {
-  const data = useMemo(() => evidence(rows), [rows]);
+  const data = useMemo(() => evidence(rows, source?.speed), [rows, source]);
   const { report: summary, own, score: s, run } = data;
   const { n, level, heading, flagged, percent, reason } = summary;
   const [index, set] = useState(0);
@@ -61,6 +63,12 @@ function Report({
     });
   };
   const limited = level === "limited";
+  const fairPlay = Object.entries(bans).filter(
+    ([, status]) => status === "fair_play",
+  );
+  const closed = Object.entries(bans).filter(
+    ([, status]) => status === "closed",
+  );
   return (
     <section
       ref={section}
@@ -77,7 +85,12 @@ function Report({
           </div>
         </div>
         <div className="case-links">
-          <CopySummary title={title} heading={heading} data={data} />
+          <CopySummary
+            title={title}
+            heading={heading}
+            data={data}
+            bans={bans}
+          />
           <button type="button" onClick={onReset}>
             ← New check
           </button>
@@ -93,7 +106,7 @@ function Report({
           {limited ? (
             <p>
               {n === 0
-                ? "We couldn’t compare both sides. We need similar ratings and at least ten moves to check per player."
+                ? "We couldn’t rate the play. We need games with the player’s rating and at least ten moves to check."
                 : n +
                   " " +
                   (n === 1 ? "game qualified. " : "games qualified. ") +
@@ -101,18 +114,26 @@ function Report({
             </p>
           ) : flagged === 0 ? (
             <p>
-              We checked <b>{n} games</b> against similarly rated opponents.
-              None showed a clear advantage in both engine matches and avoiding
-              big mistakes.
+              We checked <b>{n} games</b>. None clearly cleared the quality
+              their rating predicts.
             </p>
           ) : (
             <p>
               In{" "}
               <b>
-                {flagged} of {n} comparable games
+                {flagged} of {n} games
               </b>
-              , the player found the computer’s top move much more often and
-              made fewer big mistakes per move than their opponent.
+              , the play clearly cleared the bar their own rating predicts —
+              in accuracy and in engine agreement or avoiding big mistakes.
+            </p>
+          )}
+          {summary.playedLike != null && summary.rating != null && (
+            <p className="fp-playedlike">
+              These games carry a rating around <b>{summary.rating}</b>. The
+              checked moves played like a{" "}
+              <b>~{summary.playedLike}-rated</b> player. A wide, repeated gap
+              above their own level is what stands out — not high accuracy by
+              itself.
             </p>
           )}
           <p>
@@ -147,14 +168,48 @@ function Report({
           </svg>
           <strong>{limited ? s.rate : percent}%</strong>
           <b>
-            {limited ? "Moves matching the engine" : "Games with a clear gap"}
+            {limited
+              ? "Moves matching the engine"
+              : "Games above their rating bar"}
           </b>
         </div>
       </div>
+      {(fairPlay.length > 0 || closed.length > 0) && (
+        <div className="case-bans">
+          {fairPlay.length > 0 ? (
+            <>
+              <b>
+                ⚑ {fairPlay.length} opponent
+                {fairPlay.length === 1 ? "" : "s"} in these games had their
+                account closed for fair-play violations
+              </b>
+              <span>{fairPlay.map(([name]) => name).join(", ")}</span>
+              <span>
+                The platform’s own investigation led to those closures. It
+                doesn’t tell us which games were affected.
+              </span>
+            </>
+          ) : (
+            <b>
+              {closed.length} opponent
+              {closed.length === 1 ? "’s account is" : "s’ accounts are"}{" "}
+              closed
+            </b>
+          )}
+          {closed.length > 0 && (
+            <span className="case-bans-note">
+              {fairPlay.length > 0
+                ? "Also closed, reason not published: " +
+                  closed.map(([name]) => name).join(", ")
+                : "Platforms also close accounts on request, so a closure alone isn’t evidence of cheating."}
+            </span>
+          )}
+        </div>
+      )}
       <div className="fp-caution">
         {limited
           ? "The percentage shows how often the player chose the same move as Stockfish."
-          : "The percentage counts games where the player stood out."}{" "}
+          : "The percentage counts games that clearly cleared the player’s own rating bar."}{" "}
         It can’t tell you the chance they cheated.
       </div>
       <Console rows={own} open={replay} />
@@ -210,6 +265,7 @@ function Report({
         <>
           <GameFiles
             data={data}
+            bans={bans}
             selected={row.game}
             choose={(game) => replay(own.findIndex((r) => r.game === game))}
           />
@@ -364,6 +420,7 @@ export default function FairPlay() {
   const [trace, setTrace] = useState<Row[]>([]);
   const [received, setReceived] = useState(0);
   const [source, setSource] = useState<Source>();
+  const [bans, setBans] = useState<Record<string, string>>({});
   const [canExpand, setCanExpand] = useState(false);
   const [busy, B] = useState(false),
     [progress, F] = useState(0),
@@ -379,6 +436,7 @@ export default function FairPlay() {
     ref.current = a;
     const user = sample ? "Morphy" : name.trim();
     setTrace([]);
+    setBans({});
     B(true);
     E("");
     F(0);
@@ -410,11 +468,35 @@ export default function FairPlay() {
       setCanExpand(
         !sample && platform !== "PGN" && limit < 30 && list.length === limit,
       );
+      let lastRows: Row[] = [];
       await scan(list, user, a.signal, (r, f) => {
+        lastRows = r;
         if (f === 1) R(r);
         else setTrace(r);
         F(f);
       });
+      // Public account-status sweep for every opponent in the scan.
+      if (!sample && platform !== "PGN" && lastRows.length && !a.signal.aborted)
+        fetch(
+          "/api/game-import?view=opponents&platform=" +
+            encodeURIComponent(platform) +
+            "&names=" +
+            encodeURIComponent(
+              [
+                ...new Set(
+                  lastRows.map((r) => r.opponent.toLowerCase()),
+                ),
+              ]
+                .filter((n) => /^[-a-z0-9_]{2,30}$/.test(n))
+                .slice(0, 40)
+                .join(","),
+            ),
+        )
+          .then((r) => (r.ok ? r.json() : {}))
+          .then((record: Record<string, string>) => {
+            if (!a.signal.aborted) setBans(record);
+          })
+          .catch(() => {});
     } catch (e) {
       R([]);
       E(
@@ -595,6 +677,7 @@ export default function FairPlay() {
             source={source}
             rows={rows}
             title={title}
+            bans={bans}
             onReset={() => {
               R([]);
               requestAnimationFrame(() =>
@@ -618,19 +701,27 @@ export default function FairPlay() {
             <details>
               <summary>How do you decide what stands out?</summary>
               <p>
-                We check for a repeated gap against opponents within 150 rating
-                points. A game qualifies when we can check at least 10 moves for
-                each side. A clear gap means the player matched Stockfish’s
-                first choice at least 15 percentage points more often and made
-                fewer big mistakes per move. A big mistake gives up the
-                equivalent of at least one pawn.
+                We compare the quality of a player’s moves against the fair bar
+                for their own rating, not against their opponents. The bar for
+                accuracy, engine agreement and mistakes comes from published
+                platform statistics for each rating and time control. A
+                standout game clears that bar by a wide margin on accuracy and
+                on engine agreement or avoiding big mistakes. A big mistake
+                gives up the equivalent of at least one pawn.
               </p>
               <p>
-                We need at least five qualifying games, three different
-                opponents and 120 moves per side in total. If at least four out
-                of every five qualifying games show the gap, we suggest a closer
-                look. Half or more, but less than four in five, is a mixed
-                result. Below half, we don’t see a consistent gap.
+                We need at least five qualifying games with ten or more
+                checkable moves each, three different opponents and 120 moves
+                in total. If at least four out of every five qualifying games
+                clear the bar, we suggest a closer look. Half or more, but less
+                than four in five, is a mixed result. Below half, we don’t see a
+                consistent pattern.
+              </p>
+              <p>
+                After a scan we also check every opponent’s public account
+                status and list any accounts the platform has closed, including
+                fair-play closures. A closure is the platform’s own decision and
+                doesn’t tell us which games were affected.
               </p>
               <p>
                 We chose these rules to highlight games for review. They haven’t
@@ -646,9 +737,10 @@ export default function FairPlay() {
                 available months on Chess.com. Paste up to thirty finished games
                 with player names and results. We skip duplicates, repeated
                 positions, the first eight moves, known opening lines, positions
-                with fewer than four legal moves or a lead of 1.5 pawns or more
-                over the second choice, and positions where one side is already
-                ahead by four pawns or more. We stop after move 50.
+                with fewer than four legal moves, and positions where one side is
+                already ahead by four pawns or more. We stop after move 50.
+                Every other real decision counts, including sharp positions
+                where one move is clearly best — those carry the most signal.
               </p>
               <p>
                 We ask Stockfish for three moves. In the timing comparison we
@@ -661,7 +753,7 @@ export default function FairPlay() {
                 the standard deviation of these scores.
               </p>
               <p>
-                Stockfish 10 runs on your device at depth 8. Short searches can
+                Stockfish 10 runs on your device at depth 10. Short searches can
                 miss tactics. Loss is capped at ten pawns per move. The
                 approximate 95% Wilson range assumes independent moves, so it
                 can be too narrow. We measure time by comparing consecutive

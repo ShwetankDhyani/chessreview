@@ -16,11 +16,13 @@ export async function fairGames(req, res) {
     );
     res.end(JSON.stringify(data));
   }
+  if (!["Lichess", "Chess.com"].includes(platform)) return send(400, []);
+  // The opponent sweep carries its own name list instead of one player.
   if (
-    !name ||
-    !/^[-a-z0-9_]{2,30}$/.test(name) ||
-    !["blitz", "bullet", "rapid"].includes(speed) ||
-    !["Lichess", "Chess.com"].includes(platform)
+    q.get("view") !== "opponents" &&
+    (!name ||
+      !/^[-a-z0-9_]{2,30}$/.test(name) ||
+      !["blitz", "bullet", "rapid"].includes(speed))
   )
     return send(400, []);
   const signal = AbortSignal.timeout(15000);
@@ -63,6 +65,57 @@ export async function fairGames(req, res) {
         title: user.title || null,
         status,
       });
+    }
+    if (q.get("view") === "opponents") {
+      // Public account-status sweep for the opponents in a scan. Closures
+      // are the platform's own decision, reported as-is; a closed account is
+      // not proof about any single game.
+      const names = [
+        ...new Set(
+          (q.get("names") || "")
+            .toLowerCase()
+            .split(",")
+            .map((s) => s.trim())
+            .filter((s) => /^[-a-z0-9_]{2,30}$/.test(s)),
+        ),
+      ].slice(0, 40);
+      const out = {};
+      if (names.length) {
+        // Neither platform offers a reliable batched status lookup:
+        // Chess.com has no batch endpoint and the Lichess one silently
+        // omits users. Fetch each opponent individually in small groups.
+        for (let i = 0; i < names.length; i += 5)
+          await Promise.all(
+            names.slice(i, i + 5).map(async (name) => {
+              try {
+                if (platform === "Lichess") {
+                  const u = await (
+                    await get("https://lichess.org/api/user/" + name)
+                  ).json();
+                  out[name] = u.tosViolation
+                    ? "fair_play"
+                    : u.disabled
+                      ? "closed"
+                      : "ok";
+                } else {
+                  const d = await (
+                    await get("https://api.chess.com/pub/player/" + name)
+                  ).json();
+                  out[name] =
+                    typeof d.status === "string" &&
+                    d.status.startsWith("closed")
+                      ? d.status.includes("fair_play")
+                        ? "fair_play"
+                        : "closed"
+                      : "ok";
+                }
+              } catch {
+                // A public lookup that just failed says nothing; skip it.
+              }
+            }),
+          );
+      }
+      return send(200, out);
     }
     if (platform === "Lichess") {
       const r = await get(

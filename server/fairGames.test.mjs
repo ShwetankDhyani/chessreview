@@ -46,6 +46,52 @@ it("returns only public account context on request and distinguishes terms flags
   });
   expect(r.headers["Cache-Control"]).toContain("s-maxage=900");
 });
+it("reports opponent account closures from both platforms", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) => {
+      const u = String(url);
+      if (u.includes("lichess.org/api/user/")) {
+        const name = u.split("/").pop();
+        const users = {
+          banned: { id: "Banned", tosViolation: true },
+          quit: { id: "Quit", disabled: true },
+          fine: { id: "Fine" },
+        };
+        return new Response(JSON.stringify(users[name] || {}), {
+          status: users[name] ? 200 : 404,
+        });
+      }
+      const name = u.split("/").pop();
+      return new Response(
+        JSON.stringify({
+          status:
+            name === "cheat"
+              ? "closed:fair_play"
+              : name === "gone"
+                ? "closed"
+                : "basic",
+        }),
+      );
+    }),
+  );
+  const lichess = await read(
+    "platform=Lichess&view=opponents&names=banned,quit,fine,ghost",
+  );
+  expect(lichess.data).toEqual({
+    banned: "fair_play",
+    quit: "closed",
+    fine: "ok",
+  });
+  const chesscom = await read(
+    "platform=Chess.com&view=opponents&names=cheat,gone,ok",
+  );
+  expect(chesscom.data).toEqual({
+    cheat: "fair_play",
+    gone: "closed",
+    ok: "ok",
+  });
+});
 it("caps the export, excluding variants and ongoing games", async () => {
   const game = { variant: "standard", status: "mate", id: "x", pgn: "test" };
   const list = [

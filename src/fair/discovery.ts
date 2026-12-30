@@ -8,11 +8,15 @@ export const faq = [
   ],
   [
     "Does high chess accuracy mean someone cheated?",
-    "No. Familiar openings, direct threats and mistakes by an opponent can make the best move easy to find. Cheat Detect looks for repeated differences across games. Only the platform can investigate activity outside the board.",
+    "No. Familiar openings, direct threats and mistakes by an opponent can make the best move easy to find. Cheat Detect compares move quality against the fair bar for the player's own rating and looks for repeated, wide gaps. Only the platform can investigate activity outside the board.",
   ],
   [
     "What does an engine match mean?",
     "A match means the player chose the first move Stockfish recommended. Top 3 includes any of its three leading moves. The report also compares mistakes, time pressure and accuracy across games.",
+  ],
+  [
+    "Can Cheat Detect tell if an opponent was banned?",
+    "After a scan it checks every opponent's public account status and lists any accounts the platform has closed, including fair-play closures. A closure is the platform's own decision and doesn't reveal which games were affected.",
   ],
   [
     "Can I use Cheat Detect during a live game?",
