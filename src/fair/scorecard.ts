@@ -1,0 +1,160 @@
+import type { evidence } from "./evidence";
+import { agreement } from "./benchmarks";
+
+type Data = ReturnType<typeof evidence>;
+
+// One measurable thing that stood out, stated with its own numbers. Reports
+// read differently because each lists only the signals that actually fired,
+// with the margins that fired them.
+export type Finding = { key: string; weight: number; text: string };
+export type Scorecard = {
+  level: "none" | "mixed" | "review";
+  grade: number;
+  headline: string;
+  verdict: string;
+  findings: Finding[];
+  closest: string;
+};
+
+export function scorecard(d: Data): Scorecard {
+  const { report, spread, run, fastBest, own } = d;
+  const bar = report.bar;
+  const findings: Finding[] = [];
+  const top3 = agreement(own, 3) ?? 0;
+  const mistakes = report.own.moves
+    ? Math.round((100 * report.own.mistakes) / report.own.moves)
+    : 100;
+  if (bar && report.measured != null && report.rating != null) {
+    const speed = d.speed || "blitz";
+    const accuracyDelta = Math.round(report.measured - bar.accuracy);
+    if (accuracyDelta >= 4)
+      findings.push({
+        key: "accuracy",
+        weight: accuracyDelta >= 14 ? 3 : accuracyDelta >= 8 ? 2 : 1,
+        text:
+          "Accuracy " +
+          report.measured +
+          "% — " +
+          accuracyDelta +
+          " points above the " +
+          bar.accuracy +
+          "% bar for a " +
+          report.rating +
+          "-rated " +
+          speed +
+          " player",
+      });
+    const agreeDelta = Math.round(top3 - bar.top3);
+    if (agreeDelta >= 6)
+      findings.push({
+        key: "agreement",
+        weight: agreeDelta >= 12 ? 2 : 1,
+        text:
+          "Played one of Stockfish's top three moves in " +
+          top3 +
+          "% of decisions; around " +
+          bar.top3 +
+          "% is normal at this rating (+" +
+          agreeDelta +
+          ")",
+      });
+    const mistakeDelta = Math.round(bar.mistakes - mistakes);
+    if (mistakeDelta >= 4)
+      findings.push({
+        key: "mistakes",
+        weight: mistakeDelta >= 8 ? 2 : 1,
+        text:
+          "Only " +
+          mistakes +
+          "% of moves gave up a pawn or more, against roughly " +
+          bar.mistakes +
+          "% at this rating",
+      });
+    // Steady play is only remarkable when the level itself is high.
+    if (accuracyDelta >= 4 && spread != null && spread <= 3)
+      findings.push({
+        key: "consistency",
+        weight: 1,
+        text:
+          "The quality held in every game — game-to-game spread just " +
+          spread.toFixed(1) +
+          " points",
+      });
+  }
+  if (run && run.length >= 5)
+    findings.push({
+      key: "streak",
+      weight: run.length >= 12 ? 3 : run.length >= 8 ? 2 : 1,
+      text:
+        "Longest streak: " +
+        run.length +
+        " straight engine first choices, starting with " +
+        run.first.move +
+        " against " +
+        run.first.opponent,
+    });
+  if (fastBest)
+    findings.push({
+      key: "timing",
+      weight: 1,
+      text:
+        "Big decisions took " +
+        fastBest.quick.toFixed(1) +
+        "s on engine matches and " +
+        fastBest.slow.toFixed(1) +
+        "s on everything else",
+    });
+  if (report.n >= 3 && report.flagged * 2 >= report.n)
+    findings.push({
+      key: "games",
+      weight: report.percent != null && report.percent >= 80 ? 2 : 1,
+      text:
+        report.flagged +
+        " of " +
+        report.n +
+        " games cleared the rating bar on their own",
+    });
+  const grade = findings.reduce((sum, f) => sum + f.weight, 0);
+  const headline =
+    !findings.length
+      ? "Nothing stood out"
+      : grade <= 2
+        ? "Weak signals only"
+        : grade <= 4
+          ? "Some signals line up"
+          : grade <= 7
+            ? "A strong, repeated pattern"
+            : "Nearly every signal fired";
+  const level = !findings.length
+    ? "none"
+    : grade <= 2
+      ? "none"
+      : grade <= 4
+        ? "mixed"
+        : "review";
+  // When nothing fired, say which number came closest, so a quiet report is
+  // still concrete.
+  let closest = "";
+  if (bar && report.measured != null && report.rating != null) {
+    const parts = [
+      "accuracy " + report.measured + "% vs " + bar.accuracy + "% expected",
+      "top-3 agreement " + top3 + "% vs " + bar.top3 + "%",
+      mistakes + "% of moves lost a pawn or more vs " + bar.mistakes + "%",
+    ];
+    closest = " The measured play: " + parts.join(", ") + ".";
+  }
+  const verdict =
+    !findings.length
+      ? "The checked moves sit at or below the bar for this rating." + closest
+      : grade <= 2
+        ? findings[0].text +
+          ". That can happen in honest play — it is not a pattern on its own."
+        : grade <= 4
+          ? "What stood out: " +
+            findings.map((f) => f.text).join("; ") +
+            ". Good preparation or a favourable run of positions can also explain it."
+          : grade <= 7
+            ? "The play cleared its rating bar on several measures at once, across games. Only the platform can confirm what happened off the board."
+            : "Every measure we check — accuracy, agreement, mistakes and consistency — stood out together, repeatedly. Only the platform can confirm what happened off the board.";
+  return { level, grade, headline, verdict, findings, closest };
+}

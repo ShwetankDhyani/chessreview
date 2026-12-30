@@ -8,6 +8,7 @@ import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, type Row } from "./scan";
 import { opponentStatus } from "./status";
+import { scorecard } from "./scorecard";
 import "./fair.css";
 import Detective from "./Detective";
 import "./detect.css";
@@ -38,6 +39,7 @@ function Report({
   const data = useMemo(() => evidence(rows, source?.speed), [rows, source]);
   const { report: summary, own, score: s, run } = data;
   const { n, level, heading, flagged, percent, reason } = summary;
+  const card = useMemo(() => scorecard(data), [data]);
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
   const row = own[index] || own[0];
@@ -91,19 +93,20 @@ function Report({
             heading={heading}
             data={data}
             bans={bans}
+            card={card}
           />
           <button type="button" onClick={onReset}>
             ← New check
           </button>
         </div>{" "}
       </div>
-      <div className="fp-answer" data-level={level}>
+      <div className="fp-answer" data-level={limited ? "limited" : card.level}>
         <div>
           <small>
             {received} {received === 1 ? "game" : "games"} scanned ·{" "}
             {own.length} moves checked
           </small>
-          <h2>{heading}</h2>
+          <h2>{limited ? heading : card.headline}</h2>
           {limited ? (
             <p>
               {n === 0
@@ -113,20 +116,19 @@ function Report({
                   (n === 1 ? "game qualified. " : "games qualified. ") +
                   reason}
             </p>
-          ) : flagged === 0 ? (
-            <p>
-              We checked <b>{n} games</b>. None clearly cleared the quality
-              their rating predicts.
-            </p>
           ) : (
-            <p>
-              In{" "}
-              <b>
-                {flagged} of {n} games
-              </b>
-              , the play clearly cleared the bar their own rating predicts —
-              in accuracy and in engine agreement or avoiding big mistakes.
-            </p>
+            <>
+              <p>{card.verdict}</p>
+              {card.findings.length > 0 && (
+                <ul className="case-findings">
+                  {card.findings.map((f) => (
+                    <li key={f.key} data-weight={f.weight}>
+                      {f.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
           {summary.playedLike != null && summary.rating != null && (
             <p className="fp-playedlike">
@@ -138,15 +140,13 @@ function Report({
             </p>
           )}
           <p>
-            {level === "review"
-              ? "Review those games first. Good preparation or easier positions can also explain the gap. Only the platform can investigate further."
-              : level === "mixed"
-                ? "The difference showed up in some games, but it wasn’t consistent enough to draw a stronger conclusion."
-                : level === "none"
-                  ? "The moves we checked give little reason to suspect engine help."
-                  : expand
-                    ? "Add more games to see whether the same pattern keeps showing up."
-                    : "A brilliant move or a single strong game can happen in ordinary play."}
+            {limited
+              ? expand
+                ? "Add more games to see whether the same pattern keeps showing up."
+                : "A brilliant move or a single strong game can happen in ordinary play."
+              : card.grade >= 5
+                ? "Review the starred games first. Only the platform can investigate what was happening off the board."
+                : "Moves and clock times alone can’t prove anything either way. Only the platform can investigate further."}
           </p>
           {expand && (
             <button type="button" className="fp-go" onClick={expand}>
@@ -717,10 +717,10 @@ export default function FairPlay() {
               <p>
                 We need at least five qualifying games with ten or more
                 checkable moves each, three different opponents and 120 moves
-                in total. If at least four out of every five qualifying games
-                clear the bar, we suggest a closer look. Half or more, but less
-                than four in five, is a mixed result. Below half, we don’t see a
-                consistent pattern.
+                in total. The report grades what stood out — accuracy, engine
+                agreement, mistakes, consistency, streaks, timing and games
+                above the bar — and lists each signal that fired with its own
+                numbers, so no two reports need to read the same.
               </p>
               <p>
                 After a scan we also check every opponent’s public account
