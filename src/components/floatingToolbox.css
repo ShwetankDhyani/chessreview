@@ -19,6 +19,21 @@
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
+.cr-toolbox.is-positioned {
+  bottom: auto;
+  right: auto;
+}
+
+.cr-toolbox.is-dragging {
+  cursor: grabbing;
+  border-color: rgba(183, 229, 135, 0.6);
+  box-shadow:
+    0 22px 44px -10px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(183, 229, 135, 0.25) inset;
+  user-select: none;
+  transition: none;
+}
+
 .cr-toolbox.is-minimized {
   min-width: 0;
   padding: 4px;
@@ -28,6 +43,28 @@
 
 .cr-toolbox:hover {
   border-color: rgba(183, 229, 135, 0.48);
+}
+
+.cr-toolbox-dragbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px 4px;
+  color: #8ea196;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cr-toolbox.is-dragging .cr-toolbox-dragbar {
+  cursor: grabbing;
+  color: #b7e587;
 }
 
 .cr-toolbox-list {
@@ -87,6 +124,8 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
   white-space: nowrap;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
@@ -97,6 +136,11 @@
   background: transparent;
   height: 30px;
   padding: 0 11px;
+  cursor: grab;
+}
+
+.cr-toolbox.is-minimized.is-dragging .cr-toolbox-toggle {
+  cursor: grabbing;
 }
 
 .cr-toolbox-toggle:hover {
@@ -116,6 +160,13 @@
   height: 15px;
   flex-shrink: 0;
   opacity: 0.92;
+}
+
+.cr-toolbox-grip {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.7;
 }
 
 .cr-toolbox-chevron {
