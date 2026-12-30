@@ -78,6 +78,32 @@ export async function opponentStatus(
   return { statuses, failed };
 }
 
+// The scanned player's own account status: the most decisive public fact
+// about them, checked automatically after every scan.
+export async function accountStatus(
+  platform: string,
+  name: string,
+  signal?: AbortSignal,
+): Promise<BanStatus | null> {
+  const key = "__player__" + name.toLowerCase();
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.status;
+  const url =
+    (platform === "Lichess"
+      ? "https://lichess.org/api/user/"
+      : "https://api.chess.com/pub/player/") + name.toLowerCase();
+  try {
+    const r = await fetch(url, { signal });
+    if (r.status === 404) return "closed";
+    if (!r.ok) throw Error("unavailable");
+    const status = classify(platform, r, await r.json());
+    remember(key, status);
+    return status;
+  } catch {
+    return null;
+  }
+}
+
 // The player's own profile, for the account panel.
 export async function playerProfile(
   platform: string,

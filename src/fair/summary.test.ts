@@ -42,11 +42,15 @@ function game(g: number, good: boolean, moves = 24, rating: number | null = 1500
 }
 const sample = (goods: boolean[]) => goods.flatMap((good, g) => game(g, good));
 it("sets a fair bar per rating and time control", () => {
-  expect(expected(1500)).toMatchObject({ accuracy: 78.25, top3: 71.5 });
-  expect(expected(1500, "bullet").accuracy).toBe(73.25);
-  expect(expected(1500, "rapid").accuracy).toBe(81.25);
-  expect(playedLikeRating(85)).toBe(2000);
-  expect(playedLikeRating(78.25)).toBe(1500);
+  // Anchored to measured baselines: honest ~1950 rapid players pool at
+  // 77-79% accuracy on this engine across 30 games, so the bar must sit
+  // there — not at published-platform levels (~85%).
+  expect(expected(1500)).toMatchObject({ accuracy: 70, top3: 56.75 });
+  expect(expected(1950, "rapid").accuracy).toBeCloseTo(77.4, 0);
+  expect(expected(1500, "bullet").accuracy).toBe(66);
+  expect(expected(1500, "rapid").accuracy).toBe(72);
+  expect(playedLikeRating(76)).toBe(2000);
+  expect(playedLikeRating(70)).toBe(1500);
 });
 it("requires enough rated games, moves and different opponents", () => {
   expect(summarize(sample([true, true])).level).toBe("limited");

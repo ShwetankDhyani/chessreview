@@ -27,10 +27,10 @@ export function scorecard(d: Data): Scorecard {
   if (bar && report.measured != null && report.rating != null) {
     const speed = d.speed || "blitz";
     const accuracyDelta = Math.round(report.measured - bar.accuracy);
-    if (accuracyDelta >= 4)
+    if (accuracyDelta >= 5)
       findings.push({
         key: "accuracy",
-        weight: accuracyDelta >= 14 ? 3 : accuracyDelta >= 8 ? 2 : 1,
+        weight: accuracyDelta >= 15 ? 3 : accuracyDelta >= 10 ? 2 : 1,
         text:
           "Accuracy " +
           report.measured +
@@ -71,7 +71,7 @@ export function scorecard(d: Data): Scorecard {
           "% at this rating",
       });
     // Steady play is only remarkable when the level itself is high.
-    if (accuracyDelta >= 4 && spread != null && spread <= 3)
+    if (accuracyDelta >= 5 && spread != null && spread <= 3)
       findings.push({
         key: "consistency",
         weight: 1,
@@ -81,10 +81,12 @@ export function scorecard(d: Data): Scorecard {
           " points",
       });
   }
-  if (run && run.length >= 5)
+  // Honest samples routinely contain runs of 5-7; only longer ones carry
+  // signal (calibrated against control players).
+  if (run && run.length >= 8)
     findings.push({
       key: "streak",
-      weight: run.length >= 12 ? 3 : run.length >= 8 ? 2 : 1,
+      weight: run.length >= 14 ? 3 : run.length >= 11 ? 2 : 1,
       text:
         "Longest streak: " +
         run.length +
@@ -93,7 +95,8 @@ export function scorecard(d: Data): Scorecard {
         " against " +
         run.first.opponent,
     });
-  if (fastBest)
+  // Fast on the engine's move only reads as a tell when it is extreme.
+  if (fastBest && fastBest.ratio <= 0.4 && fastBest.quick <= 4)
     findings.push({
       key: "timing",
       weight: 1,
