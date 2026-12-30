@@ -1,5 +1,5 @@
 .fp {
-  --lime: #b7e587;
+  --lime: var(--cr-accent-bright, #b7e587);
   --edge: #ffffff19;
   max-width: 1100px;
   margin: auto;
@@ -22,7 +22,7 @@
   background:
     radial-gradient(ellipse at 82% 50%, #aade7030, transparent 48%), #22251f;
   padding: 25px 5% 45px;
-  border-radius: 26px;
+  border-radius: var(--cr-radius-hero, 20px);
   flex-wrap: nowrap;
 }
 .fp header svg {

@@ -12,7 +12,7 @@
 .compare {
   background: #121e1b;
   border: 1px solid #375043;
-  border-radius: 8px;
+  border-radius: var(--cr-radius-card, 12px);
   padding: 20px 24px;
   min-width: 0;
 }
@@ -504,7 +504,7 @@
 .case-points {
   margin-top: 16px;
   border: 1px solid #2b4137;
-  border-radius: 10px;
+  border-radius: var(--cr-radius-card, 12px);
   background: rgba(18, 30, 27, 0.72);
   padding: 14px 18px;
 }

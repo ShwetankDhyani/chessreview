@@ -17,6 +17,19 @@
   --page-pad-inline-end: max(1.25rem, env(safe-area-inset-right, 0px));
   --app-header-h: 2.75rem;
   --testing-banner-h: 0px;
+
+  /* Shared cross-feature design tokens (Core App, Cheat Detect, Predictor, Toolbox) */
+  --cr-bg: #1e1c19;
+  --cr-surface: #262421;
+  --cr-surface-elev: #2c2926;
+  --cr-border: #3d3935;
+  --cr-border-tool: #2e463b;
+  --cr-accent: #81b64c;
+  --cr-accent-bright: #b7e587;
+  --cr-accent-ink: #102018;
+  --cr-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --cr-radius-card: 12px;
+  --cr-radius-hero: 20px;
 }
 
 html[data-testing-mode="1"] {
@@ -2380,4 +2393,44 @@ html[data-theme="liquid-glass"] .cr-btn-primary:disabled {
   text-decoration: underline;
   text-underline-offset: 5px;
   text-decoration-color: rgba(129, 182, 76, 0.45);
+}
+
+/* Liquid Glass coverage for Cheat Detect, Match Predictor, Toolbox & Coffee Pill */
+html[data-theme="liquid-glass"] {
+  --cr-bg: #050706;
+  --cr-surface: rgba(10, 12, 11, 0.65);
+  --cr-border: rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="liquid-glass"] .fp .case-cover,
+html[data-theme="liquid-glass"] .mp-hero {
+  background: var(--lg-panel-fill) !important;
+  border-color: var(--lg-glass-border) !important;
+  box-shadow: var(--lg-specular-subtle), var(--lg-glass-shadow) !important;
+  backdrop-filter: blur(var(--lg-blur-panel)) saturate(var(--lg-sat));
+}
+
+html[data-theme="liquid-glass"] .fp .strength,
+html[data-theme="liquid-glass"] .fp .compare,
+html[data-theme="liquid-glass"] .fp .case-points,
+html[data-theme="liquid-glass"] .fp .range-card,
+html[data-theme="liquid-glass"] .fp .verdict-tile,
+html[data-theme="liquid-glass"] .fp .details-drawer,
+html[data-theme="liquid-glass"] .mp-form,
+html[data-theme="liquid-glass"] .mp-card,
+html[data-theme="liquid-glass"] .mp-factor,
+html[data-theme="liquid-glass"] .mp-h2h-banner,
+html[data-theme="liquid-glass"] .mp-drawer {
+  background: var(--lg-card-fill) !important;
+  border-color: var(--lg-glass-border-soft) !important;
+  box-shadow: var(--lg-specular-subtle) !important;
+  backdrop-filter: blur(var(--lg-blur-chip)) saturate(var(--lg-sat));
+}
+
+html[data-theme="liquid-glass"] .cr-toolbox,
+html[data-theme="liquid-glass"] .cr-clippy {
+  background: var(--lg-glass-sheet) !important;
+  border-color: var(--lg-glass-border) !important;
+  box-shadow: var(--lg-specular-subtle), 0 14px 32px -12px rgba(0, 0, 0, 0.78) !important;
+  backdrop-filter: blur(var(--lg-blur-panel)) saturate(var(--lg-sat));
 }

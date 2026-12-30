@@ -1,5 +1,5 @@
 .fp:has(.lab-nav) {
-  --mint: #bbf492;
+  --mint: var(--cr-accent-bright, #b7e587);
   max-width: 1190px;
   padding-top: 22px;
 }

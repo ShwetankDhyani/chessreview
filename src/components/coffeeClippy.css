@@ -75,8 +75,8 @@
   align-items: center;
   gap: 4px;
   border-radius: 999px;
-  background: #b7e587;
-  color: #102018;
+  background: var(--cr-accent-bright, #b7e587);
+  color: var(--cr-accent-ink, #102018);
   font-size: 11px;
   font-weight: 800;
   line-height: 1;

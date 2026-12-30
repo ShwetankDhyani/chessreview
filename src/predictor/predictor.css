@@ -1,11 +1,11 @@
 .mp {
-  --lime: #b7e587;
+  --lime: var(--cr-accent-bright, #b7e587);
   --mint: #8be0c7;
   --amber: #f5be52;
   --coral: #ff8b7d;
   --panel: #121e1b;
-  --edge: #2e463b;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --edge: var(--cr-border-tool, #2e463b);
+  --mono: var(--cr-mono, "JetBrains Mono", ui-monospace, monospace);
   max-width: 1120px;
   margin: auto;
   padding: 28px 28px 64px;
@@ -35,7 +35,7 @@
     radial-gradient(ellipse at 82% 80%, #f5be521c, transparent 48%),
     #19231e;
   border: 1px solid #30493e;
-  border-radius: 22px;
+  border-radius: var(--cr-radius-hero, 20px);
   padding: 32px 34px 44px;
 }
 .mp-hero small {
