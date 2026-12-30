@@ -331,6 +331,7 @@ export function CopySummary({
   );
   const text = [
     title,
+    "Cheat Detect beta · Still being tested. These results can be wrong.",
     playerStatus,
     card ? card.headline : heading,
     data.games.length +

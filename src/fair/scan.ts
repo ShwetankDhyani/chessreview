@@ -30,7 +30,13 @@ export type Row = {
 };
 // The endpoint already returns up to thirty games. Expanding a report should
 // not trigger a second import, even when the browser cache is disabled.
-let recent: { query: string; expires: number; games: Game[] } | undefined;
+const recent = new Map<string, { expires: number; games: Game[] }>();
+const paused = new Map<string, number>();
+export class ImportPaused extends Error {
+  constructor(readonly until: number) {
+    super("Game imports temporarily paused.");
+  }
+}
 export async function games(
   name: string,
   platform: string,
@@ -45,19 +51,32 @@ export async function games(
   });
   signal.throwIfAborted();
   const query = params.toString();
-  if (recent?.query === query && recent.expires > Date.now())
-    return recent.games.slice(0, count);
+  const cached = recent.get(query);
+  if (cached && cached.expires > Date.now())
+    return cached.games.slice(0, count);
+  const until = paused.get(platform);
+  if (until && until > Date.now()) throw new ImportPaused(until);
   const r = await fetch("/api/game-import?" + params, { signal });
+  if (r.status === 429) {
+    const retry = r.headers.get("Retry-After") || "60";
+    const now = Date.now();
+    const deadline = /^\d+$/.test(retry)
+      ? now + Number(retry) * 1000
+      : Date.parse(retry);
+    const next =
+      Number.isFinite(deadline) && deadline > now ? deadline : now + 60000;
+    paused.set(platform, next);
+    throw new ImportPaused(next);
+  }
   if (!r.ok)
     throw Error(
-      r.status === 429
-        ? "Platform rate limit. Wait a minute before retrying."
-        : r.status === 404
-          ? "No public games found. Check the username and platform."
-          : "Platform unavailable. Retry later or paste a PGN.",
+      r.status === 404
+        ? "No public games found. Check the username and platform."
+        : "Platform unavailable. Retry later or paste a PGN.",
     );
   const list: Game[] = await r.json();
-  recent = { query, expires: Date.now() + 120000, games: list };
+  recent.set(query, { expires: Date.now() + 120000, games: list });
+  if (recent.size > 8) recent.delete(recent.keys().next().value!);
   return list.slice(0, count);
 }
 export function positions(
@@ -219,9 +238,7 @@ function engine(worker: Worker, signal: AbortSignal) {
           };
         if (text.startsWith("bestmove ")) {
           cleanup();
-          resolve(
-            lines[0] && lines[0].uci === text.split(" ")[1] ? lines : [],
-          );
+          resolve(lines[0] && lines[0].uci === text.split(" ")[1] ? lines : []);
         }
       };
       worker.postMessage("position fen " + fen);
