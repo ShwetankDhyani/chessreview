@@ -1,0 +1,65 @@
+import { afterEach, it, vi, expect } from "vitest";
+import { fairGames } from "./fairGames.mjs";
+async function read(params) {
+  const res = {
+    headers: {},
+    setHeader(k, v) {
+      this.headers[k] = v;
+    },
+    end(s) {
+      this.data = JSON.parse(s);
+    },
+  };
+  await fairGames({ url: "/api/game-import?speed=blitz&" + params }, res);
+  return res;
+}
+afterEach(() => vi.unstubAllGlobals());
+it("validates account requests before hitting the platforms", async () => {
+  const fn = vi.fn();
+  vi.stubGlobal("fetch", fn);
+  expect(
+    (await read("platform=Chess.com&player=../xx&view=profile")).statusCode,
+  ).toBe(400);
+  expect(fn).not.toHaveBeenCalled();
+});
+it("returns only public account context on request and distinguishes terms flags", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            createdAt: 10000,
+            count: { all: 567 },
+            tosViolation: true,
+            realName: "not included",
+          }),
+        ),
+    ),
+  );
+  const r = await read("platform=Lichess&player=abc&view=profile");
+  expect(r.data).toEqual({
+    games: 567,
+    joined: 10000,
+    status: "Platform marked a terms violation",
+    title: null,
+  });
+  expect(r.headers["Cache-Control"]).toContain("s-maxage=900");
+});
+it("caps the export, excluding variants and ongoing games", async () => {
+  const game = { variant: "standard", status: "mate", id: "x", pgn: "test" };
+  const list = [
+    { ...game, variant: "atomic", pgn: "wrong" },
+    { ...game, status: "started", pgn: "wrong" },
+    ...Array(36).fill(game),
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () => new Response(list.map((g) => JSON.stringify(g)).join("\n")),
+    ),
+  );
+  const r = await read("platform=Lichess&player=abc");
+  expect(r.data.length).toBe(30);
+  expect(r.data.every((g) => g.pgn === "test")).toBe(true);
+});

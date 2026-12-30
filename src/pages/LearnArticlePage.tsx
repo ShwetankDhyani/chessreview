@@ -208,6 +208,8 @@ export default function LearnArticlePage() {
           ← All guides
         </Link>
         {" · "}
+        <Link to="/chess-cheat-detection" className="font-semibold text-chess-accent hover:underline">Free chess cheat detector</Link>
+        {" · "}
         <Link to="/free-chess-game-review" className="font-semibold text-chess-accent hover:underline">
           Free unlimited review
         </Link>

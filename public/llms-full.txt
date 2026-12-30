@@ -87,3 +87,7 @@ No. Game moves are processed directly in the visitor's browser. Analysis data is
 
 ### Can I review games played on Lichess?
 Yes. Simply copy and paste any Lichess game URL or PGN directly into ChessReview.
+
+## Cheat Detect
+
+- [Free chess cheat detection](https://www.chessreview.org/chess-cheat-detection): Check up to 30 completed Chess.com, Lichess or pasted PGN games in a browser. Compare Stockfish recommendations, timing and mistakes. A screening tool cannot prove cheating.

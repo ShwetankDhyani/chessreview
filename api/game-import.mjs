@@ -1,6 +1,8 @@
+import {fairGames} from "../server/fairGames.mjs";
 import { fetchPgnFromGameUrl } from "../server/gameUrlImport.mjs";
 
 export default async function handler(req, res) {
+  if (req.method === "GET") return fairGames(req, res);
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");

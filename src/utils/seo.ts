@@ -161,6 +161,7 @@ export function homeJsonLdGraph(): Record<string, unknown> {
         description: DEFAULT_SEO.description,
         featureList: [
           "Free chess game review online",
+          "Cheat Detect for Chess.com and Lichess games",
           "Realistic 3D over-the-board (OTB) view with luxury Staunton pieces",
           "Chess.com and Lichess game import",
           "PGN paste support",
@@ -297,7 +298,7 @@ export function applyPageSeo(options: PageSeoOptions = {}): void {
   upsertMeta(
     'meta[property="og:image:alt"]',
     { property: "og:image:alt" },
-    "ChessReview — free chess game review and analysis"
+    path === "/chess-cheat-detection" ? "Cheat Detect by ChessReview. A detective examines a chess knight." : "ChessReview — free chess game review and analysis"
   );
   upsertMeta('meta[property="og:locale"]', { property: "og:locale" }, "en_US");
   // Signal primary English markets without separate localized sites.
