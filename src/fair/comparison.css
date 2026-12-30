@@ -1,0 +1,243 @@
+.fp .fp-answer:has(.strength) {
+  grid-template-columns: 1.2fr 1fr;
+  align-items: start;
+}
+.fp .fp-answer:not(:has(.strength)) {
+  grid-template-columns: 1fr;
+}
+.fp .fp-answer h2 {
+  font-size: clamp(26px, 3vw, 38px);
+}
+.strength,
+.compare {
+  background: #121e1b;
+  border: 1px solid #375043;
+  border-radius: 8px;
+  padding: 20px 24px;
+  min-width: 0;
+}
+.strength-top,
+.scale-key,
+.compare-head,
+.compare-grid > div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.strength-top span,
+.compare-head span,
+.scale-key {
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.055em;
+  color: #bad2c4;
+  text-transform: uppercase;
+}
+.strength-top b {
+  font: 600 30px var(--mono);
+}
+.scale {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 3px;
+  position: relative;
+  margin: 15px 0 19px;
+}
+.scale i {
+  height: 15px;
+  background: #35403e;
+  border-radius: 2px;
+}
+.scale i[data-lit="true"] {
+  background: var(--tone);
+}
+.scale > div {
+  position: absolute;
+  top: 22px;
+  background: var(--tone);
+  height: 3px;
+}
+.scale > div > b {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #16261d;
+}
+.scale-key span:nth-child(2) {
+  position: absolute;
+  left: 29%;
+  transform: translateX(-50%);
+}
+.scale-key {
+  position: relative;
+}
+.fp .strength p,
+.fp .compare p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 12px 0 0;
+}
+.fp .strength button {
+  font-weight: 700;
+  color: var(--mint);
+  padding: 9px 0 0;
+  text-align: left;
+}
+.fp .compare h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.compare-head {
+  flex-wrap: wrap;
+}
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4%;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+}
+.compare-grid b,
+.compare p b {
+  color: #ecf6eb;
+}
+.compare-grid span {
+  font: 12px var(--mono);
+  color: #c3cdc8;
+}
+.compare-grid .comparison-line {
+  position: relative;
+  margin: 12px 0;
+  height: 6px;
+  background: #354743;
+  border-radius: 3px;
+}
+.comparison-line i {
+  background: #8ad8c5;
+  border-radius: 3px;
+  height: 100%;
+}
+.comparison-line u {
+  position: absolute;
+  height: 14px;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px #111;
+}
+.fp .compare p + p {
+  color: #aebeaf;
+  font-size: 13px;
+  margin-top: 4px;
+}
+@media (max-width: 790px) {
+  .fp .fp-answer:has(.strength),
+  .compare-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .strength,
+  .compare {
+    padding: 16px;
+  }
+  .compare-grid {
+    gap: 17px;
+  }
+}
+.fp .fp-answer .score-note {
+  font-size: 14px;
+  color: #c5cec4;
+}
+.case-why summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-size: 14px;
+  font-weight: 700;
+}
+.fp .compare .estimate-note {
+  font-size: 13px;
+  margin: 0 0 14px;
+  color: #b6c9c0;
+}
+.compare-grid {
+  border-bottom: none;
+  padding-bottom: 10px;
+}
+.pair-section {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 22px;
+  align-items: center;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.pair-section b {
+  color: #ecf6eb;
+}
+.fp .pair-section p {
+  font-size: 13px;
+  margin-top: 3px;
+}
+.pair-matrix > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 82px 1fr 58px;
+  font-size: 13px;
+  gap: 7px;
+}
+.pair-matrix > div > div {
+  display: flex;
+  gap: 2px;
+}
+.pair-matrix b {
+  text-align: right;
+  font: 13px var(--mono);
+}
+.pair-matrix button {
+  display: block;
+  flex: 1;
+  max-width: 32px;
+  padding: 4px 0;
+  min-width: 0;
+}
+.pair-matrix i {
+  display: block;
+  height: 15px;
+  border-radius: 2px;
+  background: #293935;
+  border: 1px solid #486359;
+}
+.pair-matrix [data-hit="true"] i {
+  background: var(--mint);
+  border-color: transparent;
+}
+.pair-matrix > div + div [data-hit="true"] i {
+  background: #97c8ed;
+}
+.pair-matrix button:is(:hover, :focus-visible) i {
+  outline: 1px solid #ffc268;
+}
+@media (max-width: 860px) {
+  .pair-section {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .pair-matrix > div {
+    grid-template-columns: 71px 1fr 52px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .pair-matrix > div > div {
+    overflow-x: auto;
+  }
+  .pair-matrix button {
+    min-width: 15px;
+  }
+  .pair-matrix b {
+    font-size: 11px;
+  }
+}

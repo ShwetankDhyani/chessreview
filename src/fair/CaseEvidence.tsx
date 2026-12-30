@@ -93,49 +93,6 @@ export function Signals({ data: d }: { data: Data }) {
         )}
       </div>
       <div className="signal-chart">
-        <h3>How did they compare to their rating?</h3>
-        {d.report.bar ? (
-          <>
-            <p>
-              The fair bar for a {d.report.rating}-rated player in these games
-              comes from published platform statistics.
-            </p>
-            <dl>
-              <dt>Accuracy measured / expected</dt>
-              <dd>
-                {d.accuracy}% / {d.report.bar.accuracy}%
-              </dd>
-              <dt>Top 3 agreement / expected</dt>
-              <dd>
-                {pct(d.own, 3)} / {d.report.bar.top3}%
-              </dd>
-              <dt>Moves losing a pawn or more</dt>
-              <dd>
-                {d.report.own.moves
-                  ? Math.round(
-                      (100 * d.report.own.mistakes) / d.report.own.moves,
-                    ) + "%"
-                  : "—"}{" "}
-                / {d.report.bar.mistakes}%
-              </dd>
-              <dt>Played like a</dt>
-              <dd>
-                ~{d.report.playedLike}-rated player (rated {d.report.rating})
-              </dd>
-            </dl>
-            <p>
-              A single game above the bar can be an honest best game. What
-              stands out is clearing it repeatedly.
-            </p>
-          </>
-        ) : (
-          <p>
-            We need games with the player’s rating in their headers to set the
-            bar.
-          </p>
-        )}
-      </div>
-      <div className="signal-chart">
         <h3>How steady was their play?</h3>
         <dl>
           <dt>Estimated accuracy</dt>
@@ -247,8 +204,8 @@ export function GameFiles({
       </div>
       <p>
         Pick a game to replay. A star marks a game that clearly cleared the
-        player’s own rating bar. ⚑ marks a platform violation or a closed
-        account.
+        estimate for the player’s rating. ⚑ marks a platform violation or a
+        closed account.
       </p>
       <div className="game-columns">
         <span>Opponent</span>
@@ -352,11 +309,13 @@ export function CopySummary({
   heading,
   bans = {},
   playerStatus,
+  comparisonText,
   card,
 }: {
   data: Data;
   title: string;
   playerStatus?: string;
+  comparisonText: string;
   heading: string;
   bans?: Record<string, string>;
   card?: {
@@ -378,23 +337,9 @@ export function CopySummary({
       " with usable moves · " +
       data.own.length +
       " moves checked",
-    card
-      ? card.findings.length
-        ? "What stood out: " + card.findings.map((f) => f.text).join("; ") + "."
-        : card.verdict
-      : data.report.n
-        ? "Games above their rating bar: " +
-          data.report.flagged +
-          " of " +
-          data.report.n +
-          "."
-        : "No qualifying games.",
-    data.report.playedLike != null && data.report.rating != null
-      ? "Rated around " +
-        data.report.rating +
-        ", played like ~" +
-        data.report.playedLike +
-        "."
+    comparisonText,
+    card?.findings.length
+      ? "What stood out — " + card.findings.map((f) => f.text).join(". ") + "."
       : "",
     banned.length
       ? "Opponent account flags: " +

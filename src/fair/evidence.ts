@@ -53,7 +53,9 @@ export function evidence(rows: Row[], speed = "blitz") {
     };
   });
   const qualified = new Set(
-    games.filter((g) => g.own.moves >= 10 && g.rating).map((g) => g.game),
+    games
+      .filter((g) => g.comparable && g.rating && g.first.opponentRating)
+      .map((g) => g.game),
   );
   const paired = own.filter((r) => qualified.has(r.game));
   const peers = rows.filter((r) => r.peer && qualified.has(r.game));

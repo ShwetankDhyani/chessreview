@@ -8,7 +8,8 @@ import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, type Row } from "./scan";
 import { accountStatus, opponentStatus, statusLabel } from "./status";
-import { scorecard } from "./scorecard";
+import { comparison } from "./comparison";
+import { Strength, Comparisons } from "./ComparisonPanel";
 import "./fair.css";
 import Detective from "./Detective";
 import "./detect.css";
@@ -40,8 +41,9 @@ function Report({
 }) {
   const data = useMemo(() => evidence(rows, source?.speed), [rows, source]);
   const { report: summary, own, score: s, run } = data;
-  const { n, heading, flagged, percent, reason } = summary;
-  const card = useMemo(() => scorecard(data), [data]);
+  const { n, heading, reason } = summary;
+  const review = useMemo(() => comparison(data), [data]);
+  const { card, range } = review;
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
   const row = own[index] || own[0];
@@ -67,6 +69,8 @@ function Report({
       target?.scrollIntoView({ block: "center" });
     });
   };
+  const replayGame = (game: number) =>
+    replay(own.findIndex((r) => r.game === game));
   const limited = summary.tier === "limited";
   const playerStatus = source ? statusLabel(source.platform, playerBan) : "";
   const flaggedAccount = playerBan === "closed" || playerBan === "fair_play";
@@ -98,6 +102,7 @@ function Report({
             heading={heading}
             data={data}
             bans={bans}
+            comparisonText={review.summary}
             card={limited ? undefined : card}
           />
           <button type="button" onClick={onReset}>
@@ -121,7 +126,7 @@ function Report({
           )}
         </div>
       )}
-      <div className="fp-answer" data-level={limited ? "limited" : card.level}>
+      <div className="fp-answer" data-level={!range ? "limited" : card.level}>
         <div>
           <small>
             {received} {received === 1 ? "game" : "games"} scanned ·{" "}
@@ -129,72 +134,56 @@ function Report({
           </small>
           <h2>{limited ? heading : card.headline}</h2>
           {limited ? (
-            <>
-              <p>{reason}</p>
-              <p>
-                To get a read: paste up to thirty finished games as PGN, scan a
-                longer game history, or try another time control — short games
-                and quick finishes leave little to check.
-              </p>
-            </>
+            <p>{reason}</p>
+          ) : !range ? (
+            <p>
+              {n} qualifying {n === 1 ? "game" : "games"} against{" "}
+              {summary.distinct}{" "}
+              {summary.distinct === 1 ? "opponent" : "opponents"}. A score needs
+              3 games, 2 opponents and 60 checked moves.
+            </p>
           ) : (
-            <>
-              <p>{card.verdict}</p>
-              {card.findings.length > 0 && (
-                <ul className="case-findings">
-                  {card.findings.map((f) => (
-                    <li key={f.key} data-weight={f.weight}>
-                      {f.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-          {summary.playedLike != null && summary.rating != null && (
-            <p className="fp-playedlike">
-              These games carry a rating around <b>{summary.rating}</b>. The
-              checked moves played like a <b>~{summary.playedLike}-rated</b>{" "}
-              player. A wide, repeated gap above their own level is what stands
-              out — not high accuracy by itself.
+            <p>
+              {card.level === "review"
+                ? "Several checks stood out. Review the games to see whether tactics or familiar positions explain the pattern."
+                : card.level === "mixed"
+                  ? "Some moves stood out. More games can help show whether this pattern repeats."
+                  : card.grade
+                    ? "The available checks show little on their own. Review the moves for context."
+                    : "No available check crossed its review threshold."}
             </p>
           )}
-          <p>
-            {limited
-              ? expand
-                ? "Add more games to see whether the same pattern keeps showing up."
-                : "A brilliant move or a single strong game can happen in ordinary play."
-              : card.grade >= 5
-                ? "Review the starred games first. Only the platform can investigate what was happening off the board."
-                : "Moves and clock times alone can’t prove anything either way. Only the platform can investigate further."}
-          </p>
+          {!limited && card.findings.length > 0 && (
+            <details className="case-why">
+              <summary>What stood out ({card.findings.length})</summary>
+              <ul className="case-findings">
+                {card.findings.map((f) => (
+                  <li key={f.key} data-weight={f.weight}>
+                    {f.text}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {range && (
+            <p className="score-note">
+              The score uses {summary.decisions} moves from {n} qualifying
+              games. It can’t tell you the chance someone cheated.
+            </p>
+          )}
           {expand && (
             <button type="button" className="fp-go" onClick={expand}>
               Check up to 30 games →
             </button>
           )}
         </div>
-        <div className="fp-percent">
-          <svg viewBox="0 0 126 126" aria-hidden="true">
-            <circle cx="63" cy="63" r="55" stroke="#ffffff12" />
-            <circle
-              cx="63"
-              cy="63"
-              r="55"
-              stroke="currentColor"
-              pathLength="100"
-              strokeDasharray={(limited ? s.rate : percent) + " 100"}
-              transform="rotate(-90 63 63)"
-            />
-          </svg>
-          <strong>{limited ? s.rate : percent}%</strong>
-          <b>
-            {limited
-              ? "Moves matching the engine"
-              : "Games above their rating bar"}
-          </b>
-        </div>
+        <Strength review={review} replay={replayGame} />
       </div>
+      <Comparisons
+        replay={replayGame}
+        review={review}
+        speed={source?.speed ?? "blitz (PGN default)"}
+      />
       {(fairPlay.length > 0 || closed.length > 0) && (
         <div className="case-bans">
           {fairPlay.length > 0 ? (
@@ -227,12 +216,6 @@ function Report({
           )}
         </div>
       )}
-      <div className="fp-caution">
-        {limited
-          ? "The percentage shows how often the player chose the same move as Stockfish."
-          : "The percentage counts games above our estimated rating benchmark."}{" "}
-        It can’t tell you the chance they cheated.
-      </div>
       <Console rows={own} open={replay} />
       <div className="lab-strip">
         <span>{summary.own.matches} best moves</span>
@@ -248,9 +231,16 @@ function Report({
           We found moves to check in {ids.length} of {received}{" "}
           {received === 1 ? "game" : "games"}. {n} games with{" "}
           {summary.decisions} moves in total carried enough decisions to measure
-          against the rating bar. We leave out duplicates and games without
+          for the rating comparison. We leave out duplicates and games without
           usable positions.
         </p>
+        {review.report.playedLike != null && review.report.rating && (
+          <p>
+            Based on accuracy alone, these qualifying moves roughly match our
+            estimate for a {review.report.playedLike}-rated player. The median
+            game rating was {review.report.rating}.
+          </p>
+        )}
         <Signals data={data} />
         {run && (
           <div className="case-account case-run">
@@ -289,7 +279,7 @@ function Report({
             data={data}
             bans={bans}
             selected={row.game}
-            choose={(game) => replay(own.findIndex((r) => r.game === game))}
+            choose={replayGame}
           />
           <p>
             Average loss per move was {(s.loss / 100).toFixed(2)} pawns. The
@@ -741,25 +731,36 @@ export default function FairPlay() {
             <details>
               <summary>How do you decide what stands out?</summary>
               <p>
-                We compare the quality of a player’s moves against the fair bar
-                for their own rating, not against their opponents. The bar for
-                accuracy, engine agreement and mistakes comes from published
-                platform statistics for each rating and time control. A standout
-                game clears that bar by a wide margin on accuracy and on engine
-                agreement or avoiding big mistakes. A big mistake gives up the
-                equivalent of at least one pawn.
+                We use ChessReview’s estimates for the player’s rating and game
+                speed. For pasted games we use blitz as a reference. These
+                estimates haven’t been validated against a representative sample
+                of players. A big mistake costs at least a pawn. A standout game
+                beats its accuracy estimate by at least 4 percentage points and
+                also beats the top-three match estimate by 6 points or the
+                mistake estimate by 4 points.
               </p>
               <p>
-                A full verdict needs five qualifying games with ten or more
-                checkable moves each, three different opponents and 120 moves in
-                total. Three games, two opponents and 60 moves get a labeled
-                first read, and even a single qualifying game gets a labeled
-                glimpse — the numbers, with their small weight stated plainly.
-                Only a sample with nothing measurable to read gets no verdict at
-                all. The report grades what stood out — accuracy, engine
-                agreement, mistakes, consistency, streaks, timing and games
-                above the bar — and lists each signal that fired with its own
-                numbers, so no two reports need to read the same.
+                Only games with a rating and at least ten checked moves count
+                toward the score. We use the median rating for the overall
+                comparison. Where both sides qualify and their ratings are
+                within 150 points, we compare how often each side stands out
+                against its own rating.
+              </p>
+              <p>
+                We award up to 14 points for accuracy (3), matching the top
+                three moves (2), avoiding big mistakes (2), consistency (1),
+                first-choice streaks (3), timing (1) and standout games (2). The
+                meter scales that total to 100. Up to 2 points is low, 3 or 4 is
+                mixed, and 5 or more is strong. Missing clock data earns no
+                timing point. Platform actions never change the score.
+              </p>
+              <p>
+                We show an initial score with at least three qualifying games,
+                two opponents and 60 checked moves. For a fuller picture we look
+                for five games, three opponents and 120 moves. The range covers
+                the full score and every score after removing one game at a
+                time. It shows how much one game matters. It doesn’t estimate
+                the likelihood of cheating or predict future games.
               </p>
               <p>
                 After a scan we also check every opponent’s public account
@@ -771,7 +772,7 @@ export default function FairPlay() {
                 We chose these rules to highlight games for review. They haven’t
                 been validated as a cheating test. They can miss outside help or
                 highlight honest play. We can’t see what was happening off the
-                board. Clock times are for context only.
+                board. Clock readings can be affected by lag.
               </p>
             </details>
             <details>
