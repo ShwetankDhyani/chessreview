@@ -159,8 +159,11 @@ export function scorecard(d: Data): Scorecard {
           : grade <= 7
             ? "The play cleared its rating bar on several measures at once, across games. Only the platform can confirm what happened off the board."
             : "Every measure we check — accuracy, agreement, mistakes and consistency — stood out together, repeatedly. Only the platform can confirm what happened off the board.";
-  // A thin sample still gets a read, labeled as one.
+  // A thin sample still gets a read, labeled as one. A glimpse — one or two
+  // qualifying games — gets the numbers with the weight stated plainly:
+  // an anecdote, not a pattern.
   const thin = report.tier === "thin";
+  const glimpse = report.tier === "glimpse";
   const thinNote = thin
     ? "First read on a thin sample (" +
       report.n +
@@ -168,11 +171,23 @@ export function scorecard(d: Data): Scorecard {
       report.decisions +
       " moves checked) — add more games before drawing conclusions. "
     : "";
+  const glimpseNote = glimpse
+    ? "Glimpse only: " +
+      report.n +
+      (report.n === 1 ? " qualifying game" : " qualifying games") +
+      " with " +
+      report.decisions +
+      " moves checked. That is an anecdote, not a pattern — a single game can be brilliant or awful in ordinary play. "
+    : "";
   return {
     level,
     grade,
-    headline: thin ? "First read: " + headline : headline,
-    verdict: thinNote + verdict,
+    headline: glimpse
+      ? "A first glimpse, nothing more"
+      : thin
+        ? "First read: " + headline
+        : headline,
+    verdict: (glimpse ? glimpseNote : thinNote) + verdict,
     findings,
     closest,
   };
