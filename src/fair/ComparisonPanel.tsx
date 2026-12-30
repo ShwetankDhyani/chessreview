@@ -1,3 +1,4 @@
+import type { Row } from "./scan";
 import { maximum, type comparison } from "./comparison";
 import "./comparison.css";
 
@@ -153,6 +154,97 @@ export function Comparisons({
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+export function Sequences({
+  review,
+  replay,
+}: {
+  review: Review;
+  replay: (row: Row) => void;
+}) {
+  const { runs, count, context } = review.card.clues;
+  if (!runs.length && !review.short.length) return null;
+  const tiles = (items: typeof runs) => (
+    <div className="seq-tiles">
+      {items.map(({ first, last, moves, matches, loss }) => (
+        <div key={first.game}>
+          <button
+            className="seq-link"
+            type="button"
+            onClick={() => replay(first)}
+          >
+            <b>vs {first.opponent}</b>
+            <span>Replay ↗</span>
+          </button>
+          <div className="seq-strip">
+            {moves.map((r) => {
+              const label = `Replay ${r.move} vs ${r.opponent} · ${r.match ? "Engine first choice" : (r.loss / 100).toFixed(2) + " pawns lost"}`;
+              return (
+                <button
+                  key={r.fen}
+                  type="button"
+                  title={label}
+                  aria-label={label}
+                  onClick={() => replay(r)}
+                  data-match={r.match}
+                >
+                  <i />
+                </button>
+              );
+            })}
+          </div>
+          <span>
+            {first.move} – {last.move}
+          </span>
+          <p>
+            {matches}/8 top moves · {(loss / 100).toFixed(2)} pawns lost per
+            move
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <section className="compare sequences" aria-label="Games to replay">
+      {runs.length > 0 && (
+        <>
+          <div className="compare-head">
+            <h3>
+              Precise stretches in {runs.length} of {count}{" "}
+              {count === 1 ? "game" : "games"}
+            </h3>
+            <span>Bright blocks mark Stockfish’s first choice</span>
+          </div>
+          {tiles(runs.slice(0, 3))}
+          {runs.length > 3 && (
+            <details>
+              <summary>Show {runs.length - 3} more</summary>
+              {tiles(runs.slice(3))}
+            </details>
+          )}
+          <p>
+            {context || "There weren’t enough opponent moves for a comparison."}{" "}
+            Even a familiar tactic can produce a run like this.
+          </p>
+        </>
+      )}
+      {review.short.length > 0 && (
+        <div className="seq-short">
+          <b>Short games outside the score</b>
+          {review.short.map((g) => (
+            <button
+              key={g.first.game}
+              type="button"
+              onClick={() => replay(g.first)}
+            >
+              Replay {g.text} ↗
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

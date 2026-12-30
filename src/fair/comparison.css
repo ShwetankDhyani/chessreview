@@ -241,3 +241,98 @@
     font-size: 11px;
   }
 }
+
+.fp .sequences {
+  margin-bottom: 14px;
+}
+.seq-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.seq-tiles > div {
+  min-width: 0;
+  background: #1c2d28;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid #354e44;
+}
+.fp .seq-link {
+  width: 100%;
+  display: flex;
+  align-items: start;
+  text-align: left;
+  justify-content: space-between;
+  gap: 10px;
+  color: #f1f8f2;
+  font-size: 14px;
+}
+.seq-link b {
+  overflow-wrap: anywhere;
+}
+.seq-link span {
+  white-space: nowrap;
+  color: var(--mint);
+}
+.seq-tiles > div > span {
+  font: 13px var(--mono);
+  color: #f0f8f3;
+}
+.fp .seq-tiles p {
+  font-size: 13px;
+  color: #c1d6ca;
+  margin: 4px 0 0;
+}
+.seq-strip {
+  display: flex;
+  gap: 3px;
+  margin: 3px 0;
+}
+.fp .seq-strip button {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+}
+.seq-strip i {
+  display: block;
+  height: 11px;
+  border-radius: 2px;
+  background: #4c6961;
+}
+.seq-strip [data-match="true"] i {
+  background: var(--mint);
+}
+.seq-strip button:is(:hover, :focus-visible) i {
+  outline: 1px solid #ffc268;
+}
+.fp .seq-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+@media (max-width: 480px) {
+  .fp .sequences {
+    padding: 15px 12px;
+  }
+}
+
+.seq-short:not(:first-child) {
+  margin-top: 12px;
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.seq-short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.fp .seq-short button {
+  color: var(--mint);
+  padding: 6px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.fp .seq-short button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
