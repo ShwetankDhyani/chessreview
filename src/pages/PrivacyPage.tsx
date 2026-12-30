@@ -79,7 +79,7 @@ export default function PrivacyPage() {
                 {SUPPORT_EMAIL}
               </a>{" "}
               or use{" "}
-              <strong className="text-chess-subtext font-medium">Donate</strong>{" "}
+              <strong className="text-chess-subtext font-medium">Support</strong>{" "}
               in the site footer.
             </p>
           </section>

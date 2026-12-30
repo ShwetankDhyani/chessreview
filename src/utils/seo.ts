@@ -117,9 +117,9 @@ export const HOME_FAQ = [
       "Yes. ChessReview features an over-the-board (OTB) 3D view with luxury carved Staunton pieces, authentic wood textures, and perspective controls on desktop and mobile.",
   },
   {
-    question: "What is H2H on ChessReview?",
+    question: "What is Match Predictor on ChessReview?",
     answer:
-      "H2H (head-to-head) is free form prep: paste a Chess.com or Lichess username to see trends across their last 100 games — score, tilt, colors, and matchups — before a rematch. It is separate from Stockfish game review.",
+      "Match Predictor compares two Chess.com or Lichess profiles across rating, recent form, tilt, fatigue, clock trouble, color splits, endgame grit, and direct head-to-head to estimate Win, Draw, and Loss probabilities — free and without sign-up.",
   },
   {
     question: "Who is ChessReview for?",
@@ -168,7 +168,7 @@ export function homeJsonLdGraph(): Record<string, unknown> {
           "Move classification and accuracy scores",
           "Stockfish engine analysis",
           "Eval graph and critical moments",
-          "H2H form prep from recent Chess.com and Lichess games",
+          "Match Predictor for Chess.com and Lichess Win / Draw / Loss odds",
           "Player profile pictures from Chess.com and Lichess",
           "No account required",
         ],

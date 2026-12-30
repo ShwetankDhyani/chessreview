@@ -63,9 +63,9 @@ export default function LearnHubPage() {
               blurb: "Experience realistic luxury Staunton wood pieces and 3D review.",
             },
             {
-              to: "/h2h",
-              label: "H2H — head-to-head form prep",
-              blurb: "Scout an opponent’s last 100 games before a rematch.",
+              to: "/predictor",
+              label: "Match Predictor — Win / Draw / Loss odds",
+              blurb: "Compare two profiles across Elo, form, tilt, speed, colors, and H2H.",
             },
           ]}
         />

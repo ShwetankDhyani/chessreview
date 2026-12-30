@@ -11,7 +11,7 @@ import { createBlogMiddleware } from "./server/blogApi.mjs";
 import { createPrepMiddleware } from "./server/prepAnalyze.mjs";
 
 export default defineConfig({
-  build: {rollupOptions:{input:["index.html","chess-cheat-detection.html"]}},
+  build: {rollupOptions:{input:["index.html","chess-cheat-detection.html","predictor.html"]}},
   plugins: [
     {name:"cheat-detect-discovery",transformIndexHtml: {order:"pre",handler:renderDetectPage}},
     react(),

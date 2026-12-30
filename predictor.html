@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1714">
+<link rel="icon" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<title>Chess Match Predictor — Win / Draw / Loss Odds | ChessReview</title>
+<meta name="description" content="Compare two Chess.com or Lichess profiles across Elo, recent form, tilt, time trouble, speed fit, color splits, and direct head-to-head to predict Win / Draw / Loss odds. Free, no sign-up.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://www.chessreview.org/predictor">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ChessReview">
+<meta property="og:url" content="https://www.chessreview.org/predictor">
+<meta property="og:title" content="Chess Match Predictor — Win / Draw / Loss Odds | ChessReview">
+<meta property="og:description" content="Compare two Chess.com or Lichess profiles across Elo, recent form, tilt, time trouble, speed fit, color splits, and direct head-to-head. Free, no sign-up.">
+<meta property="og:image" content="https://www.chessreview.org/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Chess Match Predictor — Win / Draw / Loss Odds | ChessReview">
+<meta name="twitter:description" content="Compare two Chess.com or Lichess profiles across Elo, form, tilt, clock speed, colors, and head-to-head for Win / Draw / Loss probabilities.">
+<meta name="twitter:image" content="https://www.chessreview.org/og-image.png">
+<script id="cr-predictor-jsonld" type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "ChessReview Match Predictor",
+  "url": "https://www.chessreview.org/predictor",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Web Browser",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "description": "Free chess match predictor comparing two Chess.com or Lichess profiles across Elo, recent form, tilt, fatigue, clock trouble, color splits, endgame grit, and direct head-to-head to estimate Win, Draw, and Loss probabilities.",
+  "featureList": [
+    "Davidson Win / Draw / Loss probability percentages",
+    "10-factor comparison across objective, psychological, format, and style metrics",
+    "Direct head-to-head detection from recent public games",
+    "Live 50/50 Colors, Player A White, and Player B White toggle",
+    "Supports Chess.com and Lichess bullet, blitz, and rapid profiles",
+    "100% free, ad-free, no account required"
+  ]
+}
+</script>
+<script>document.documentElement.classList.add("has-js");try{document.documentElement.dataset.theme=localStorage.getItem("chessreview-theme")==="liquid-glass"?"liquid-glass":"default"}catch{}</script>
+<style>
+  html, body { margin: 0; padding: 0; background: #0d1714; color: #eef5f0; font-family: Manrope, system-ui, sans-serif; }
+  .mp-static { max-width: 56rem; padding: 6vh 6vw; margin: auto; line-height: 1.65; }
+  .mp-static a { color: #b7e587; text-decoration: none; }
+  .mp-loader { display: none; }
+  .has-js .mp-static { display: none; }
+  .has-js .mp-loader {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    box-sizing: border-box;
+    background: radial-gradient(600px 300px at 50% 42%, rgba(183,229,135,0.08), transparent 70%), #0d1714;
+  }
+  .mp-loader-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .mp-loader-eyebrow { font: 600 10px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.18em; text-transform: uppercase; color: #8eb39d; }
+  .mp-loader-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: #eef5f0; }
+  .mp-loader-bar { position: relative; width: 140px; height: 3px; border-radius: 999px; overflow: hidden; background: rgba(183, 229, 135, 0.14); }
+  .mp-loader-bar::after { content: ""; position: absolute; inset: 0; width: 45%; border-radius: 999px; background: #b7e587; animation: mp-slide 1.1s ease-in-out infinite; }
+  @keyframes mp-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(250%); } }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="mp-loader" aria-busy="true" aria-label="Loading Match Predictor">
+    <div class="mp-loader-card">
+      <span class="mp-loader-eyebrow">ChessReview / Match Predictor</span>
+      <p class="mp-loader-title">Match Predictor</p>
+      <div class="mp-loader-bar"></div>
+    </div>
+  </div>
+  <main class="mp-static">
+    <a href="/">ChessReview</a>
+    <h1>Chess Match Predictor</h1>
+    <p>Compare two public Chess.com or Lichess profiles across rating, recent form, tilt, activity rust and fatigue, time trouble, speed fit, color splits, endgame grit, and direct head-to-head to estimate Win, Draw, and Loss probabilities.</p>
+    <h2>How the predictor works</h2>
+    <ul>
+      <li><strong>Objective factors:</strong> current rating gap, exponentially weighted recent form, White/Black color matchup, and Bayesian-shrunk direct head-to-head.</li>
+      <li><strong>Format &amp; speed:</strong> format experience, cross-format edge, and timeout flagging rates weighted by bullet, blitz, or rapid.</li>
+      <li><strong>Psychological factors:</strong> post-loss tilt, active streaks, inactivity rust, session fatigue, and clutch results vs stronger opponents.</li>
+      <li><strong>Style:</strong> endgame conversion in longer games and early resignation grit.</li>
+    </ul>
+    <p>All predictions are free, ad-free, and require no sign-up. Numbers are for prep and entertainment only, not betting advice.</p>
+    <p>
+      <a href="https://www.chessreview.org/">Free Chess Game Review</a> ·
+      <a href="https://www.chessreview.org/chess-cheat-detection">Cheat Detect</a> ·
+      <a href="https://www.chessreview.org/about">About</a>
+    </p>
+  </main>
+</div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

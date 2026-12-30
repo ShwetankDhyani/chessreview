@@ -37,7 +37,7 @@ const STATIC_URLS = [
     priority: "0.75",
   },
   { path: "/chess-cheat-detection", changefreq: "weekly", priority: "0.9" },
-  { path: "/h2h", changefreq: "weekly", priority: "0.8" },
+  { path: "/predictor", changefreq: "weekly", priority: "0.85" },
   { path: "/resources", changefreq: "weekly", priority: "0.8" },
   { path: "/blog", changefreq: "weekly", priority: "0.8" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
