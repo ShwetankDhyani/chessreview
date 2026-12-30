@@ -179,52 +179,17 @@ function Report({
           </button>
         </div>{" "}
       </div>
-      {source && (
-        <div
-          role="status"
-          className={
-            flaggedAccount ? "case-bans case-player-ban" : "case-account"
-          }
-        >
+      {source && flaggedAccount && (
+        <div role="status" className="case-bans case-player-ban">
           <b>{playerStatus}</b>
-          {flaggedAccount && (
-            <span>
-              The platform hasn’t said which games were affected. Below, we look
-              only at the moves and clocks in this sample.
-            </span>
-          )}
+          <span>
+            The platform hasn’t said which games were affected. Below, we look
+            only at the moves and clocks in this sample.
+          </span>
         </div>
       )}
-      {source &&
-        playerCtx &&
-        (playerCtx.ageDays != null ||
-          playerCtx.games != null ||
-          playerCtx.winRate != null) && (
-          <div className="case-context">
-            <b>Context</b>
-            <span>
-              {[
-                playerCtx.ageDays != null
-                  ? `Account is ${playerCtx.ageDays} days old`
-                  : null,
-                playerCtx.games != null
-                  ? `${playerCtx.games.toLocaleString()} ${source.speed} games`
-                  : null,
-                playerCtx.winRate != null
-                  ? `${playerCtx.winRate}% win rate`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              {(playerCtx.ageDays != null && playerCtx.ageDays < 90) ||
-              (playerCtx.winRate != null && playerCtx.winRate >= 65)
-                ? " — worth weighing alongside the numbers (new accounts can also be returning players or smurfs)."
-                : ""}
-            </span>
-          </div>
-        )}
       <div className="fp-answer" data-level={!range ? "limited" : card.level}>
-        <div>
+        <div className="fp-answer-head">
           <small>
             {received} {received === 1 ? "game" : "games"} scanned ·{" "}
             {own.length} moves checked
@@ -239,34 +204,7 @@ function Report({
               {summary.distinct === 1 ? "opponent" : "opponents"}. A score needs
               3 games, 2 opponents and 60 checked moves.
             </p>
-          ) : (
-            <>
-              <p>
-                {(() => {
-                  const primary = card.findings.find((f) => f.weight > 0);
-                  if (primary) return primary.text + ".";
-                  return "Across these games, play looked normal for this rating — no strong or repeated engine signs turned up.";
-                })()}
-              </p>
-              <p>
-                {review.pairs.length >= 3
-                  ? review.peerLine
-                  : "Not enough games against similarly rated opponents for a side-by-side comparison."}
-              </p>
-              <p className="score-note">
-                {n === received
-                  ? "Every game had a rating and at least ten checked moves"
-                  : n +
-                    " of " +
-                    received +
-                    " games had a rating and at least ten checked moves"}
-                .{" "}
-                {card.level === "review"
-                  ? "Consider a private report to the platform."
-                  : "Public moves alone can never prove or rule out cheating."}
-              </p>
-            </>
-          )}
+          ) : null}
           {expand && (
             <button type="button" className="fp-go" onClick={expand}>
               Check up to 30 games →
@@ -275,6 +213,67 @@ function Report({
         </div>
         <Strength review={review} />
       </div>
+      {range && (
+        <section className="case-points" aria-label="Points kept in mind">
+          <h3>Points kept in mind</h3>
+          <ul>
+            {(() => {
+              const primary = card.findings.find((f) => f.weight > 0);
+              return (
+                <li>
+                  {primary
+                    ? primary.text + "."
+                    : "Across these games, play looked normal for this rating — no strong or repeated engine signs turned up."}
+                </li>
+              );
+            })()}
+            <li>
+              {review.pairs.length >= 3
+                ? review.peerLine
+                : "Not enough games against similarly rated opponents for a side-by-side comparison."}
+            </li>
+            {source && !flaggedAccount && <li>{playerStatus}</li>}
+            {source &&
+              playerCtx &&
+              (playerCtx.ageDays != null ||
+                playerCtx.games != null ||
+                playerCtx.winRate != null) && (
+                <li>
+                  <b>Context:</b>{" "}
+                  {[
+                    playerCtx.ageDays != null
+                      ? `account is ${playerCtx.ageDays} days old`
+                      : null,
+                    playerCtx.games != null
+                      ? `${playerCtx.games.toLocaleString()} ${source.speed} games`
+                      : null,
+                    playerCtx.winRate != null
+                      ? `${playerCtx.winRate}% win rate`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  {(playerCtx.ageDays != null && playerCtx.ageDays < 90) ||
+                  (playerCtx.winRate != null && playerCtx.winRate >= 65)
+                    ? " (new accounts can also be returning players or smurfs)."
+                    : "."}
+                </li>
+              )}
+            <li>
+              {n === received
+                ? "Every game had a rating and at least ten checked moves"
+                : n +
+                  " of " +
+                  received +
+                  " games had a rating and at least ten checked moves"}
+              .{" "}
+              {card.level === "review"
+                ? "Consider a private report to the platform."
+                : "Public moves alone can never prove or rule out cheating."}
+            </li>
+          </ul>
+        </section>
+      )}
       {range && (
         <VerdictChecklist
           review={review}
