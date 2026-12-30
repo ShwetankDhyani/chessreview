@@ -351,11 +351,17 @@ export function CopySummary({
   title,
   heading,
   bans = {},
+  card,
 }: {
   data: Data;
   title: string;
   heading: string;
   bans?: Record<string, string>;
+  card?: {
+    headline: string;
+    verdict: string;
+    findings: { key: string; weight: number; text: string }[];
+  };
 }) {
   const [state, set] = useState("");
   const banned = Object.entries(bans).filter(
@@ -363,19 +369,23 @@ export function CopySummary({
   );
   const text = [
     title,
-    heading,
+    card ? card.headline : heading,
     data.games.length +
       (data.games.length === 1 ? " game" : " games") +
       " with usable moves · " +
       data.own.length +
       " moves checked",
-    data.report.n
-      ? "Games above their rating bar: " +
-        data.report.flagged +
-        " of " +
-        data.report.n +
-        "."
-      : "No qualifying games.",
+    card
+      ? card.findings.length
+        ? "What stood out: " + card.findings.map((f) => f.text).join("; ") + "."
+        : card.verdict
+      : data.report.n
+        ? "Games above their rating bar: " +
+          data.report.flagged +
+          " of " +
+          data.report.n +
+          "."
+        : "No qualifying games.",
     data.report.playedLike != null && data.report.rating != null
       ? "Rated around " +
           data.report.rating +

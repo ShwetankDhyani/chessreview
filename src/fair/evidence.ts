@@ -109,5 +109,6 @@ export function evidence(rows: Row[], speed = "blitz") {
     score: stats(own)!,
     playedLike: report.playedLike,
     fastBest,
+    speed,
   };
 }
