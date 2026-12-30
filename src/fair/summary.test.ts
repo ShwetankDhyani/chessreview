@@ -1,50 +1,95 @@
 import { expect, it } from "vitest";
 import { summarize } from "./summary";
+import { expected, playedLikeRating } from "./benchmarks";
 import type { Row } from "./scan";
-function example(gaps: number, games = 5, moves = 24) {
-  const rows: Row[] = [];
-  for (let game = 0; game < games; game++)
-    for (const peer of [true, false])
-      for (let i = 0; i < moves; i++) {
-        rows.push({
-          game,
-          opponent: "Opponent " + game,
-          peer,
-          match: i < (peer || game >= gaps ? 10 : 14),
-          loss: peer && i === moves - 1 ? 100 : 0,
-        } as Row);
-      }
-  return rows;
+function row(
+  game: number,
+  opponent: string,
+  good: boolean,
+  i: number,
+  rating: number | null = 1500,
+): Row {
+  return {
+    game,
+    opponent,
+    peer: false,
+    rank: good ? 1 : 0,
+    match: good,
+    loss: good ? 0 : 180,
+    seconds: i,
+    phase: "Middlegame",
+    remaining: 60,
+    rating,
+    opponentRating: 1500,
+    result: "Win",
+    date: "2026-12-01",
+    played: "e2e4",
+    best: "e4",
+    move: "1. e4",
+    fen: "8/8/8/8/8/8/8/8 w - - 0 " + (i + 1),
+    url: "",
+    choices: [
+      { score: 100, uci: "e2e4" },
+      { score: 60, uci: "d2d4" },
+      { score: 50, uci: "g1f3" },
+    ],
+  } as Row;
 }
-it("requires enough games, moves on both sides and different opponents", () => {
-  expect(summarize(example(4, 4, 36)).level).toBe("limited");
-  expect(summarize(example(5, 5, 23)).level).toBe("limited");
-  expect(summarize(example(5).slice(0, -1)).level).toBe("limited");
-  expect(
-    summarize(example(5).map((r) => ({ ...r, opponent: "Same" }))).level,
-  ).toBe("limited");
-  expect(summarize(example(5).filter((r) => !r.peer))).toMatchObject({
-    level: "limited",
-    percent: null,
-  });
+function game(g: number, good: boolean, moves = 24, rating: number | null = 1500) {
+  return Array.from({ length: moves }, (_, i) =>
+    row(g, "Opponent " + g, good, i, rating),
+  );
+}
+const sample = (goods: boolean[]) => goods.flatMap((good, g) => game(g, good));
+it("sets a fair bar per rating and time control", () => {
+  expect(expected(1500)).toMatchObject({ accuracy: 78.25, top3: 71.5 });
+  expect(expected(1500, "bullet").accuracy).toBe(73.25);
+  expect(expected(1500, "rapid").accuracy).toBe(81.25);
+  expect(playedLikeRating(85)).toBe(2000);
+  expect(playedLikeRating(78.25)).toBe(1500);
 });
-it("counts games with both signals, not just frequent engine matches", () => {
-  expect(summarize(example(4))).toMatchObject({
+it("requires enough rated games, moves and different opponents", () => {
+  expect(summarize(sample([true, true, true, true])).level).toBe("limited");
+  expect(
+    summarize(
+      sample([true, true, true, true, true]).map((r) => ({ ...r, opponent: "Same" })),
+    ).level,
+  ).toBe("limited");
+  expect(summarize(sample(Array(5).fill(true)).map((r) => ({ ...r, rating: null }))).level).toBe(
+    "limited",
+  );
+  // Five qualifying games but only 100 decisions in total.
+  expect(
+    summarize([true, true, true, true, true].flatMap((good, g) => game(g, good, 20))).level,
+  ).toBe("limited");
+});
+it("flags games that clear the player's own rating bar", () => {
+  expect(summarize(sample([true, true, true, true, false]))).toMatchObject({
     level: "review",
     percent: 80,
     flagged: 4,
     n: 5,
+    rating: 1500,
   });
-  expect(summarize(example(5).map((r) => ({ ...r, loss: 0 })))).toMatchObject({
+  expect(summarize(sample([true, true, true, true, true])).playedLike).toBe(
+    3200,
+  );
+  expect(summarize(sample([true, true, true, false, false]))).toMatchObject({
+    level: "mixed",
+    percent: 60,
+  });
+  expect(summarize(sample([true, false, false, false, false]))).toMatchObject({
+    level: "none",
+    percent: 20,
+  });
+  expect(summarize(sample([false, false, false, false, false]))).toMatchObject({
     level: "none",
     percent: 0,
   });
-  expect(summarize(example(3))).toMatchObject({ level: "mixed", percent: 60 });
-  expect(summarize(example(1))).toMatchObject({ level: "none", percent: 20 });
 });
-it("keeps excluded and short games out of the percentage", () => {
-  const extra = example(1, 1, 9).map((r) => ({ ...r, game: 7 }));
-  expect(summarize([...example(4), ...extra])).toMatchObject({
+it("keeps short games out of the percentage", () => {
+  const extra = game(7, true, 9).map((r) => ({ ...r, game: 7 }));
+  expect(summarize([...sample([true, true, true, true, false]), ...extra])).toMatchObject({
     n: 5,
     percent: 80,
   });

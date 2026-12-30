@@ -1,7 +1,15 @@
-import type { Row } from "./scan";
+import { stats, type Row } from "./scan";
+import {
+  accuracy,
+  agreement,
+  expected,
+  playedLikeRating,
+} from "./benchmarks";
 
-// A descriptive comparison of the two sides of the same games.
-// These rules are not a trained classifier or a prevalence estimate.
+// A descriptive, rating-calibrated comparison of measured play quality
+// against the fair bar for the player's own rating. These rules are not a
+// trained classifier or a prevalence estimate, and only the platforms can
+// confirm cheating.
 function count(side: Row[]) {
   const matches = side.filter((r) => r.match).length;
   const mistakes = side.filter((r) => r.loss >= 100).length;
@@ -12,30 +20,59 @@ function count(side: Row[]) {
     rate: side.length ? Math.round((100 * matches) / side.length) : 0,
   };
 }
+function median(values: number[]) {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  return (
+    (s[Math.floor((s.length - 1) / 2)] + s[Math.floor(s.length / 2)]) / 2
+  );
+}
 
-export function summarize(rows: Row[]) {
+export function summarize(rows: Row[], speed = "blitz") {
   const ids = [...new Set(rows.filter((r) => !r.peer).map((r) => r.game))];
   const games = ids.map((game) => {
     const group = rows.filter((r) => r.game === game);
-    const own = count(group.filter((r) => !r.peer)),
+    const ownRows = group.filter((r) => !r.peer);
+    const own = count(ownRows),
       other = count(group.filter((r) => r.peer));
+    const first = ownRows[0] || group[0];
+    const rating = first?.rating || null;
+    const bar = rating ? expected(rating, speed) : null;
+    const measured = accuracy(ownRows) ?? 0;
+    const top3 = agreement(ownRows, 3) ?? 0;
+    const mistakes = own.moves
+      ? Math.round((100 * own.mistakes) / own.moves)
+      : 100;
     const comparable = own.moves >= 10 && other.moves >= 10;
-    // Compare rates using integer arithmetic before rounding for display.
-    const gap =
-      comparable &&
-      100 * (own.matches * other.moves - other.matches * own.moves) >=
-        15 * own.moves * other.moves &&
-      own.mistakes * other.moves < other.mistakes * own.moves;
-    return { game, opponent: group[0].opponent, own, other, comparable, gap };
+    // A standout game clears the player's own rating bar on quality and on
+    // engine agreement or avoiding big mistakes, by a wide margin.
+    const standout =
+      !!bar &&
+      own.moves >= 10 &&
+      measured >= bar.accuracy + 4 &&
+      (top3 >= bar.top3 + 6 || mistakes <= bar.mistakes - 4);
+    return {
+      game,
+      opponent: first?.opponent || "Unknown",
+      rating,
+      bar,
+      accuracy: measured,
+      top3,
+      mistakes,
+      own,
+      other,
+      comparable,
+      standout,
+    };
   });
-  const included = games.filter((g) => g.comparable);
-  const n = included.length;
-  const distinct = new Set(included.map((g) => g.opponent.toLowerCase())).size;
-  const decisions = included.reduce((sum, g) => sum + g.own.moves, 0);
-  const otherDecisions = included.reduce((sum, g) => sum + g.other.moves, 0);
+  const qualified = games.filter((g) => g.own.moves >= 10 && g.rating);
+  const n = qualified.length;
+  const distinct = new Set(qualified.map((g) => g.opponent.toLowerCase())).size;
+  const decisions = qualified.reduce((sum, g) => sum + g.own.moves, 0);
+  const otherDecisions = qualified.reduce((sum, g) => sum + g.other.moves, 0);
   const enough =
-    n >= 5 && distinct >= 3 && Math.min(decisions, otherDecisions) >= 120;
-  const flagged = included.filter((g) => g.gap).length;
+    n >= 5 && distinct >= 3 && decisions >= 120;
+  const flagged = qualified.filter((g) => g.standout).length;
   const percent = n ? Math.round((100 * flagged) / n) : null;
   const level = !enough
     ? "limited"
@@ -50,12 +87,18 @@ export function summarize(rows: Row[]) {
     mixed: "The results are mixed",
     none: "No consistent pattern stood out",
   }[level];
-  const reason =
-    n < 5
-      ? "We need at least five games with enough moves on both sides against similarly rated opponents."
+  const reason = !games.some((g) => g.rating)
+    ? "We need games that include the player's rating in their headers."
+    : n < 5
+      ? "We need at least five games with ten or more checkable moves each and a rating."
       : distinct < 3
-        ? "We need games against at least three different opponents at a similar rating."
-        : "We need at least 120 moves per side across comparable games.";
+        ? "We need games against at least three different opponents."
+        : "We need at least 120 checkable moves in total.";
+  // The rating whose fair bar best matches the quality of the checked play.
+  const ownRows = rows.filter((r) => !r.peer);
+  const measured = accuracy(ownRows);
+  const rating = median(qualified.map((g) => g.rating!));
+  const bar = rating ? expected(rating, speed) : null;
   return {
     games,
     n,
@@ -67,6 +110,10 @@ export function summarize(rows: Row[]) {
     level,
     heading,
     reason,
-    own: count(rows.filter((r) => !r.peer)),
+    measured,
+    bar,
+    rating: rating ? Math.round(rating) : null,
+    playedLike: measured != null ? playedLikeRating(measured, speed) : null,
+    own: count(ownRows),
   };
 }

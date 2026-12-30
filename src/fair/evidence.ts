@@ -1,35 +1,7 @@
-import { caps2GameAccuracy } from "../analysis/caps2Accuracy";
-import { winPercentFromCp } from "../analysis/expectedPoints";
 import { stats, type Row } from "./scan";
 import { summarize } from "./summary";
 
-export function accuracy(rows: Row[]) {
-  if (!rows.length) return null;
-  return (
-    Math.round(
-      10 *
-        caps2GameAccuracy(
-          rows.map((r) => {
-            const before = r.choices[0].score;
-            return (
-              (winPercentFromCp(before) - winPercentFromCp(before - r.loss)) /
-              100
-            );
-          }),
-        ),
-    ) / 10
-  );
-}
-
-export function agreement(rows: Row[], rank: number) {
-  if (!rows.length) return null;
-  return (
-    Math.round(
-      (1000 * rows.filter((r) => r.rank > 0 && r.rank <= rank).length) /
-        rows.length,
-    ) / 10
-  );
-}
+export { accuracy, agreement } from "./benchmarks";
 
 function timing(rows: Row[]) {
   const t = rows
@@ -42,6 +14,13 @@ function timing(rows: Row[]) {
     high: t[Math.floor(t.length * 0.75)],
     median: stats(rows)!.time,
   };
+}
+function medianSeconds(rows: Row[]) {
+  const t = rows
+    .flatMap((r) => (r.seconds === null ? [] : [r.seconds]))
+    .sort((a, b) => a - b);
+  if (t.length < 5) return null;
+  return (t[Math.floor((t.length - 1) / 2)] + t[Math.floor(t.length / 2)]) / 2;
 }
 // Ignore an apparent streak across a skipped move, an opening or a new game.
 export function longestRun(own: Row[]) {
@@ -62,22 +41,19 @@ export function longestRun(own: Row[]) {
   return best >= 3 ? { start, length: best, first: own[start] } : null;
 }
 
-export function evidence(rows: Row[]) {
-  const report = summarize(rows);
+export function evidence(rows: Row[], speed = "blitz") {
+  const report = summarize(rows, speed);
   const own = rows.filter((r) => !r.peer);
   const games = report.games.map((g) => {
     const group = own.filter((r) => r.game === g.game);
-    const first = group[0];
     return {
       ...g,
-      first,
-      accuracy: accuracy(group)!,
-      loss: stats(group)!.loss,
-      top3: agreement(group, 3)!,
+      first: group[0],
+      loss: stats(group)?.loss ?? 0,
     };
   });
   const qualified = new Set(
-    games.filter((g) => g.comparable).map((g) => g.game),
+    games.filter((g) => g.own.moves >= 10 && g.rating).map((g) => g.game),
   );
   const paired = own.filter((r) => qualified.has(r.game));
   const peers = rows.filter((r) => r.peer && qualified.has(r.game));
@@ -91,9 +67,9 @@ export function evidence(rows: Row[]) {
           scores.reduce((a, b) => a + (b - mean) ** 2, 0) / scores.length,
         );
   const rated = games
-    .filter((g) => g.first.rating && /^\d{4}-\d{2}-\d{2}$/.test(g.first.date))
+    .filter((g) => g.rating && /^\d{4}-\d{2}-\d{2}$/.test(g.first?.date || ""))
     .reverse()
-    .sort((a, b) => a.first.date.localeCompare(b.first.date));
+    .sort((a, b) => (a.first?.date || "").localeCompare(b.first?.date || ""));
   const middle = own.filter((r) => r.phase === "Middlegame");
   const ending = own.filter((r) => r.phase === "Endgame");
   const normal = own.filter((r) => r.remaining !== null && r.remaining > 30);
@@ -104,6 +80,14 @@ export function evidence(rows: Row[]) {
   const separated = normal.filter(
     (r) => r.choices[0].score - r.choices[1].score >= 70,
   );
+  // A classic tell: quick on the engine's move when the position really
+  // demands thought, and slower when they miss it.
+  const quick = medianSeconds(separated.filter((r) => r.rank === 1));
+  const slow = medianSeconds(separated.filter((r) => r.rank !== 1));
+  const fastBest =
+    quick != null && slow != null && slow > 0
+      ? { quick, slow, ratio: quick / slow }
+      : null;
   return {
     games,
     run: longestRun(own),
@@ -111,7 +95,7 @@ export function evidence(rows: Row[]) {
     paired,
     peers,
     own,
-    accuracy: accuracy(own),
+    accuracy: report.measured,
     spread,
     rated,
     eligible,
@@ -123,5 +107,7 @@ export function evidence(rows: Row[]) {
     separated: timing(separated),
     clock: timing(own),
     score: stats(own)!,
+    playedLike: report.playedLike,
+    fastBest,
   };
 }

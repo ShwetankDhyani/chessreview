@@ -170,25 +170,46 @@ export function stats(rows: Row[]) {
 type Result = Omit<Row, "game" | "url">;
 const completed = new Map<string, { id: string; rows: Result[] }>();
 function engine(worker: Worker, signal: AbortSignal) {
+  let dead = false;
   return function evaluate(fen: string) {
     signal.throwIfAborted();
+    // A dead worker answers nothing; skip instead of stalling the scan.
+    if (dead) return Promise.resolve<Line[]>([]);
     return new Promise<Line[]>((resolve, reject) => {
-      const fail = () => {
+      const lines: Line[] = [];
+      let stopping = false;
+      let timer: ReturnType<typeof setTimeout>;
+      // Cancellation is the only fatal outcome. Anything else skips one
+      // position and lets the scan continue.
+      const abort = () => {
         cleanup();
-        reject(Error("The local engine stopped. Try a smaller scan."));
+        reject(Error("Scan stopped."));
       };
-      const timer = setTimeout(fail, 20000);
       function cleanup() {
         clearTimeout(timer);
-        signal.removeEventListener("abort", fail);
+        signal.removeEventListener("abort", abort);
       }
-      signal.addEventListener("abort", fail, { once: true });
-      const lines: Line[] = [];
-      worker.onerror = fail;
+      const giveUp = () => {
+        cleanup();
+        resolve(lines[0] ? lines : []);
+      };
+      timer = setTimeout(() => {
+        // Ask a long search to wrap up, then take whatever it found.
+        if (stopping) return giveUp();
+        stopping = true;
+        worker.postMessage("stop");
+        timer = setTimeout(giveUp, 2500);
+      }, 20000);
+      signal.addEventListener("abort", abort, { once: true });
+      worker.onerror = () => {
+        dead = true;
+        cleanup();
+        resolve([]);
+      };
       worker.onmessage = ({ data }) => {
         const text = String(data);
         const m = text.match(
-          /^info depth 8 .*?multipv (\d+) score (cp|mate) (-?\d+) .*? pv (\S+)/,
+          /^info depth 10 .*?multipv (\d+) score (cp|mate) (-?\d+) .*? pv (\S+)/,
         );
         if (m && !text.includes("bound"))
           lines[Number(m[1]) - 1] = {
@@ -198,12 +219,13 @@ function engine(worker: Worker, signal: AbortSignal) {
           };
         if (text.startsWith("bestmove ")) {
           cleanup();
-          if (!lines[0] || lines[0].uci !== text.split(" ")[1]) fail();
-          else resolve(lines);
+          resolve(
+            lines[0] && lines[0].uci === text.split(" ")[1] ? lines : [],
+          );
         }
       };
       worker.postMessage("position fen " + fen);
-      worker.postMessage("go depth 8");
+      worker.postMessage("go depth 10");
     });
   };
 }
@@ -287,21 +309,31 @@ export async function scan(
             ? previous.lines
             : await evaluate(t.fen);
         previous = undefined;
+        if (!choices.length) {
+          // The engine could not finish this position; leave it out.
+          finished++;
+          continue;
+        }
         const score = choices[0].score;
-        // Ignore runaway positions and moves that are effectively forced.
+        // Ignore decided positions. Every other real decision counts,
+        // including sharp ones where one move is clearly best.
         if (
           choices.length === 3 &&
           choices[1] &&
           choices[2] &&
-          Math.abs(score) < 400 &&
-          score - choices[1].score < 150
+          Math.abs(score) < 400
         ) {
           const rank = choices.findIndex((line) => line.uci === t.uci) + 1;
           let playedScore;
           if (rank) playedScore = choices[rank - 1].score;
           else {
-            previous = { fen: t.after, lines: await evaluate(t.after) };
-            playedScore = -previous.lines[0].score;
+            const reply = await evaluate(t.after);
+            if (!reply.length) {
+              finished++;
+              continue;
+            }
+            previous = { fen: t.after, lines: reply };
+            playedScore = -reply[0].score;
           }
           const { uci, after, ...info } = t;
           const row = {

@@ -405,6 +405,32 @@
   font-size: 14px;
   color: #d1d2c9;
 }
+.fp-playedlike {
+  border-left: 3px solid var(--lime);
+  padding-left: 12px;
+}
+.case-bans {
+  display: grid;
+  gap: 6px;
+  background: #ffb44414;
+  border: 1px solid #ffb44440;
+  padding: 13px 16px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: #e8d9c2;
+  margin: 14px 0;
+}
+.case-bans b {
+  color: #ffcf87;
+  font-weight: 600;
+}
+.case-bans span {
+  color: #cfc6b8;
+}
+.case-bans .case-bans-note {
+  font-size: 13px;
+  color: #b5aa99;
+}
 .fp-facts {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
