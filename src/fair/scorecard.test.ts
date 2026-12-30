@@ -239,3 +239,12 @@ it("compares paired clock spread and recalculates it after omitting each game", 
       ).card.grade,
     ).toBe(0);
 });
+
+it("labels the share of standout games separately from the technical score", () => {
+  const report = comparison(
+    evidence(sample([true, false, false, false, false])),
+  );
+  expect(report.gameShare).toContain("20% of games stood out (1 of 5)");
+  expect(report.summary).toContain("cannot tell us the odds");
+  expect(comparison(evidence(sample([true]))).gameShare).toBe("");
+});

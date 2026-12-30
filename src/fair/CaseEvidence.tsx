@@ -203,8 +203,9 @@ export function GameFiles({
         )}
       </div>
       <p>
-        Pick a game to replay. A star marks a game that clearly cleared the
-        estimate for the player’s rating. ⚑ marks a platform violation or a
+        Pick a game to replay. Best and Top 3 show how often the player matched
+        Stockfish’s first choice or any of its three leading moves. ★ marks
+        unusually strong play for this rating. ⚑ marks a platform violation or a
         closed account.
       </p>
       <div className="game-columns">
@@ -213,7 +214,7 @@ export function GameFiles({
         <span>Moves</span>
         <span>Best</span>
         <span>Top 3</span>
-        <span>Loss¹</span>
+        <span>Pawns lost</span>
         <span>Accuracy</span>
       </div>
       <div className="game-table">
@@ -241,15 +242,15 @@ export function GameFiles({
               <span data-title="Moves">{g.own.moves}</span>
               <span data-title="Best">{g.own.rate}%</span>
               <span data-title="Top 3">{g.top3}%</span>
-              <span data-title="Loss¹">{g.loss}</span>
+              <span data-title="Pawns lost">{(g.loss / 100).toFixed(2)}</span>
               <span data-title="Accuracy">{g.accuracy}%</span>
             </button>
           );
         })}
       </div>
       <p>
-        ¹ Average loss in hundredths of a pawn. Lower is better. Accuracy is
-        estimated on checked moves only.
+        Pawns lost measures the average drop in position value per checked move.
+        Lower is better. Accuracy is estimated on checked moves only.
       </p>
     </div>
   );

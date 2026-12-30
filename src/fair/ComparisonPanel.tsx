@@ -4,7 +4,37 @@ import "./comparison.css";
 
 type Review = ReturnType<typeof comparison>;
 
-export function Strength({
+export function Strength({ review }: { review: Review }) {
+  if (!review.range) return null;
+  const { percent, flagged, n } = review.report;
+  return (
+    <section
+      className="strength game-share"
+      aria-label="Share of games above the rating estimate"
+    >
+      <div>
+        <strong>{percent}%</strong>
+        <b>of games stood out</b>
+      </div>
+      <div className="game-meter" aria-hidden="true">
+        {Array.from({ length: n }, (_, i) => (
+          <i key={i} data-lit={i < flagged} />
+        ))}
+      </div>
+      <p>
+        <b>
+          {flagged} of {n} games
+        </b>{" "}
+        were unusually strong for this rating. Each block represents one game.
+      </p>
+      <p>
+        We can’t reliably estimate the chance of cheating from public games.
+      </p>
+    </section>
+  );
+}
+
+export function TechnicalScore({
   review,
   replay,
 }: {
@@ -15,7 +45,7 @@ export function Strength({
   if (!range) return null;
   const { score, low, high, influential } = range;
   return (
-    <section className="strength" aria-label="Signal strength">
+    <section className="strength technical" aria-label="Signal strength">
       <div className="strength-top">
         <span>Signal strength</span>
         <b>
@@ -71,7 +101,7 @@ export function Comparisons({
   return (
     <section className="compare" aria-label="Rating comparisons">
       <div className="compare-head">
-        <h3>How the moves compare</h3>
+        <h3>How did they play for their rating?</h3>
         <span>
           Median rating {report.rating} · {speed} · {report.decisions}{" "}
           qualifying moves
@@ -95,15 +125,22 @@ export function Comparisons({
               </div>
               <div>
                 <b>{m.actual.toFixed(1)}%</b>
-                <span>Estimate {m.estimate.toFixed(1)}%</span>
+                <span>Expected {m.estimate.toFixed(1)}%</span>
               </div>
+              <p>
+                {m.name === "Accuracy"
+                  ? "How well moves kept the player’s chances alive."
+                  : m.name === "Top 3 matches"
+                    ? "How often they picked one of Stockfish’s three best moves."
+                    : "How often a move gave up at least a pawn’s worth of advantage. Lower is better."}
+              </p>
             </div>
           );
         })}
       </div>
       <p className="estimate-note">
-        White marks show ChessReview’s estimates. Fewer big mistakes means
-        better play.
+        White marks show ChessReview’s estimates for this rating and speed. The
+        differences above are in percentage points.
       </p>
       <div className="pair-section">
         <div>
@@ -216,8 +253,13 @@ export function Sequences({
               Precise stretches in {runs.length} of {count}{" "}
               {count === 1 ? "game" : "games"}
             </h3>
-            <span>Bright blocks mark Stockfish’s first choice</span>
+            <span>Select a block to replay a move</span>
           </div>
+          <p>
+            We looked for eight close decisions where the player gave up very
+            little and matched Stockfish’s first choice at least five times.
+            Bright blocks show those matches.
+          </p>
           {tiles(runs.slice(0, 3))}
           {runs.length > 3 && (
             <details>
