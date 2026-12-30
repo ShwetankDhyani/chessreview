@@ -8,7 +8,6 @@ const DEFAULT_DEPTH = 18;
 const DEFAULT_MULTIPV = 3;
 
 let worker: Worker | null = null;
-let multiPvConfigured = 0;
 const pending = new Map<string, (r: AnalyzeResponse) => void>();
 let idCounter = 0;
 
@@ -21,7 +20,6 @@ let idCounter = 0;
 function failAllPending(reason: string): void {
   const inFlight = [...pending.entries()];
   pending.clear();
-  multiPvConfigured = 0;
   try {
     worker?.terminate();
   } catch {
@@ -146,10 +144,6 @@ export async function analyzePositionMultiPv(
     }
 
     try {
-      if (multiPv !== multiPvConfigured) {
-        w.postMessage(`setoption name MultiPV value ${multiPv}`);
-        multiPvConfigured = multiPv;
-      }
       w.postMessage({ id, fen, depth, multiPv });
     } catch {
       clearTimeout(timer);
