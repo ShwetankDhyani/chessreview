@@ -31,16 +31,18 @@ const TOP3: Point[] = [
   [2800, 76],
   [3200, 82],
 ];
-// Share of moves that give up at least a pawn (loss >= 100cp).
+// Share of moves that give up at least a pawn (loss >= 100cp) on depth-10
+// Stockfish 10 WASM (non-decided positions only). Real ~1820 rapid players
+// typically sit around 19-24%, much higher than deep-engine published averages.
 const MISTAKES: Point[] = [
-  [400, 30],
-  [800, 24],
-  [1200, 19],
-  [1600, 15],
-  [2000, 12],
-  [2400, 9],
-  [2800, 7],
-  [3200, 5],
+  [400, 42],
+  [800, 35],
+  [1200, 29],
+  [1600, 24],
+  [2000, 19],
+  [2400, 15],
+  [2800, 11],
+  [3200, 8],
 ];
 // Faster games leave less time to calculate, so the fair bar per rating
 // shifts with the time control (accuracy, top-3 agreement, mistake rate).

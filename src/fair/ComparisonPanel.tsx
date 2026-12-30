@@ -6,30 +6,167 @@ type Review = ReturnType<typeof comparison>;
 
 export function Strength({ review }: { review: Review }) {
   if (!review.range) return null;
+  const { score, low, high } = review.range;
   const { percent, flagged, n } = review.report;
+  const band =
+    score < 30
+      ? { label: "Looks clean", tone: "clean" }
+      : score < 55
+        ? { label: "Unclear — worth watching", tone: "watch" }
+        : { label: "Engine-like pattern", tone: "flag" };
   return (
     <section
-      className="strength game-share"
-      aria-label="Share of games above the rating estimate"
+      className="strength suspicion-meter"
+      data-band={band.tone}
+      aria-label="Suspicion index from clean to engine-like"
     >
-      <div>
-        <strong>{percent}%</strong>
-        <b>of games stood out</b>
+      <div className="meter-head">
+        <div>
+          <strong>{score}</strong>
+          <span>/100</span>
+        </div>
+        <em data-band={band.tone}>{band.label}</em>
       </div>
-      <div className="game-meter" aria-hidden="true">
-        {Array.from({ length: n }, (_, i) => (
-          <i key={i} data-lit={i < flagged} />
-        ))}
+      <div
+        className="meter-track"
+        role="img"
+        aria-label={
+          score +
+          " out of 100 on the clean-to-engine-like scale. " +
+          band.label +
+          "."
+        }
+      >
+        <div className="meter-baseline" title="Typical honest player range (0–30)" />
+        {high > low && (
+          <div
+            className="meter-range"
+            style={{ left: low + "%", width: Math.max(2, high - low) + "%" }}
+          />
+        )}
+        <i className="meter-pin" style={{ left: score + "%" }} />
       </div>
-      <p>
-        <b>
-          {flagged} of {n} games
-        </b>{" "}
-        were unusually strong for this rating. Each block represents one game.
+      <div className="meter-ends">
+        <span>0 · Clean</span>
+        <span>35–60 · Unclear</span>
+        <span>100 · Engine-like</span>
+      </div>
+      <p className="meter-note">
+        <b>{flagged} of {n} games ({percent}%)</b> beat their rating estimate
+        {percent != null && percent < 20
+          ? " — normal for honest play (50%+ is unusual)."
+          : percent != null && percent < 50
+            ? " — mixed; some honest runs look like this."
+            : " — unusually high for one rating level."}
       </p>
-      <p>
-        We can’t reliably estimate the chance of cheating from public games.
+      <p className="meter-disclaimer">
+        Typical honest players score <b>0–30</b>. Pattern index only — not a
+        probability of cheating.
       </p>
+    </section>
+  );
+}
+
+export function VerdictChecklist({
+  review,
+  speed,
+}: {
+  review: Review;
+  speed: string;
+}) {
+  if (!review.range) return null;
+  const { report, metrics, card, eligible } = review;
+  const acc = metrics.find((m) => m.name === "Accuracy");
+  const mist = metrics.find((m) => m.name === "Big mistakes");
+  const accDiff = acc ? acc.actual - acc.estimate : 0;
+  const mistDiff = mist ? mist.estimate - mist.actual : 0; // positive = fewer blunders than expected
+
+  const accStatus =
+    accDiff >= 10 ? "flag" : accDiff >= 5 ? "watch" : "clean";
+  const mistStatus =
+    mistDiff >= 8 ? "flag" : mistDiff >= 4 ? "watch" : "clean";
+
+  const hasClockFinding = card.findings.some(
+    (f) => f.key === "timing" && f.weight > 0,
+  );
+  const clockStatus = hasClockFinding
+    ? "watch"
+    : eligible.fastBest && eligible.fastBest.ratio <= 0.4 && eligible.fastBest.quick <= 4
+      ? "watch"
+      : "clean";
+  const clockText = hasClockFinding
+    ? "Unusually even or fast on best moves — worth a look."
+    : eligible.clock
+      ? "Thinking times look natural (nothing robotic detected)."
+      : "Not enough clock data in these games.";
+
+  const hasStreak = card.findings.some((f) => f.key === "streak");
+  const streakCount = card.clues.runs.length;
+  const gamePct = report.percent ?? 0;
+  const gamesStatus =
+    gamePct >= 75 || hasStreak
+      ? "flag"
+      : gamePct >= 45 || streakCount >= 3
+        ? "watch"
+        : "clean";
+
+  const items = [
+    {
+      title: "Moves vs rating",
+      badge:
+        accStatus === "flag"
+          ? "Much stronger"
+          : accStatus === "watch"
+            ? "Above typical"
+            : "Normal",
+      status: accStatus,
+      detail: acc
+        ? `${acc.actual.toFixed(1)}% accuracy (typical for ${report.rating} ${speed}: ~${acc.estimate.toFixed(0)}%)`
+        : "Not enough rated moves to compare.",
+    },
+    {
+      title: "Blunders",
+      badge:
+        mistStatus === "flag"
+          ? "Very few"
+          : mistStatus === "watch"
+            ? "Fewer than usual"
+            : "Normal",
+      status: mistStatus,
+      detail: mist
+        ? `${mist.actual.toFixed(1)}% big mistakes (typical: ~${mist.estimate.toFixed(0)}%)`
+        : "Not enough rated moves to compare.",
+    },
+    {
+      title: "Clock & timing",
+      badge: clockStatus === "watch" ? "Watch" : "Normal",
+      status: clockStatus,
+      detail: clockText,
+    },
+    {
+      title: "Standout games & streaks",
+      badge:
+        gamesStatus === "flag"
+          ? "Unusual"
+          : gamesStatus === "watch"
+            ? "Some spikes"
+            : "Normal",
+      status: gamesStatus,
+      detail: `${report.flagged} of ${report.n} games (${gamePct}%) stood out. Under 20% is typical; 50%+ stands out.`,
+    },
+  ];
+
+  return (
+    <section className="plain-grid" aria-label="Plain-English summary checks">
+      {items.map((item) => (
+        <article key={item.title} className="plain-card" data-status={item.status}>
+          <div>
+            <b>{item.title}</b>
+            <span data-status={item.status}>{item.badge}</span>
+          </div>
+          <p>{item.detail}</p>
+        </article>
+      ))}
     </section>
   );
 }
@@ -109,19 +246,35 @@ export function Comparisons({
       </div>
       <div className="compare-grid">
         {metrics.map((m) => {
+          const isMistakes = m.name === "Big mistakes";
           const delta = +(m.actual - m.estimate).toFixed(1);
+          const suspicious = isMistakes ? delta <= -4 : delta >= 5;
+          const note = isMistakes
+            ? delta > 2
+              ? " · more mistakes (typical)"
+              : delta <= -4
+                ? " · fewer than usual"
+                : " · on target"
+            : delta >= 5
+              ? " · above typical"
+              : delta <= -5
+                ? " · below typical"
+                : " · on target";
           return (
-            <div key={m.name}>
+            <div key={m.name} data-suspicious={suspicious}>
               <div>
                 <b>{m.name}</b>
-                <span>
+                <span className={suspicious ? "delta-watch" : "delta-ok"}>
                   {delta > 0 ? "+" : ""}
-                  {delta.toFixed(1)} pts
+                  {delta.toFixed(1)} pts{note}
                 </span>
               </div>
               <div className="comparison-line" aria-hidden="true">
-                <i style={{ width: m.actual + "%" }} />
-                <u style={{ left: m.estimate + "%" }} />
+                <i
+                  className={suspicious ? "bar-watch" : ""}
+                  style={{ width: Math.min(100, m.actual) + "%" }}
+                />
+                <u style={{ left: Math.min(100, m.estimate) + "%" }} />
               </div>
               <div>
                 <b>{m.actual.toFixed(1)}%</b>
@@ -132,7 +285,7 @@ export function Comparisons({
                   ? "How well moves kept the player’s chances alive."
                   : m.name === "Top 3 matches"
                     ? "How often they picked one of Stockfish’s three best moves."
-                    : "How often a move gave up at least a pawn’s worth of advantage. Lower is better."}
+                    : "How often a move gave up at least a pawn’s worth of advantage. Higher = more human blunders."}
               </p>
             </div>
           );
