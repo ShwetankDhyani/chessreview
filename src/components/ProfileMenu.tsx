@@ -431,7 +431,7 @@ export function ProfileMenu({
                 }}
                 className="flex items-center rounded-lg px-2.5 py-2 text-[13px] font-semibold text-chess-accent transition-colors hover:bg-chess-hover"
               >
-                H2H
+                Predictor
               </Link>
             </section>
 
