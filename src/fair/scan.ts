@@ -1,3 +1,4 @@
+import type { ClockTrace } from "./clockReview";
 import {
   loadOpeningEco,
   matchOpeningEco,
@@ -7,6 +8,7 @@ import { Chess } from "chess.js";
 export type Game = { pgn: string; url: string };
 export type Line = { score: number; uci: string };
 export type Row = {
+  clockTrace?: ClockTrace;
   rank: number;
   choices: Line[];
   date: string;
@@ -101,11 +103,15 @@ export function positions(
   const tc = /^\d+(?:\+(\d+))?$/.exec(h.TimeControl);
   const comments = new Map(chess.getComments().map((c) => [c.fen, c.comment]));
   const last: Record<string, number | undefined> = {};
-  const history = chess.history({ verbose: true }).slice(0, 100);
+  const history = chess.history({ verbose: true });
+  const clockTrace: ClockTrace = {
+    times: [],
+    duration: tc ? parseInt(h.TimeControl, 10) + 40 * Number(tc[1] || 0) : 0,
+  };
   const opening = Math.max(
     16,
     matchOpeningEco(
-      history.map((m) => m.san),
+      history.slice(0, 100).map((m) => m.san),
       book,
     )?.plyCount ?? 0,
   );
@@ -122,6 +128,13 @@ export function positions(
         ? prev + Number(tc[1] || 0) - left
         : null;
     const peer = (m.color === "w") !== white;
+    if (!peer)
+      clockTrace.times.push(
+        elapsed != null && elapsed >= 0 && Number.isFinite(elapsed)
+          ? Math.round(elapsed * 100) / 100
+          : null,
+      );
+    if (i >= 100) return [];
     const pos = m.before.split(" ").slice(0, 4).join(" ");
     if (visited.has(pos)) return [];
     visited.add(pos);
@@ -133,6 +146,7 @@ export function positions(
       return [];
     return [
       {
+        clockTrace: peer ? undefined : clockTrace,
         rating: Number(white ? h.WhiteElo : h.BlackElo) || null,
         opponentRating: Number(white ? h.BlackElo : h.WhiteElo) || null,
         result:

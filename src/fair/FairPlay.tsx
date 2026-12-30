@@ -1,3 +1,4 @@
+import { clockReview, lowLossReview, sourceUrl } from "./clockReview";
 import Console from "./Console";
 import { Account, type Source } from "./Account";
 import { detectSeo, faq } from "./discovery";
@@ -91,6 +92,11 @@ function Report({
   const { n, heading, reason } = summary;
   const review = useMemo(() => comparison(data), [data]);
   const { card, range } = review;
+  const lowLoss = useMemo(
+    () => lowLossReview(own, source?.speed),
+    [own, source],
+  );
+  const timing = useMemo(() => clockReview(data.games), [data]);
   const { clock } = card.clues;
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
@@ -150,7 +156,9 @@ function Report({
             heading={heading}
             data={data}
             bans={bans}
-            comparisonText={review.summary}
+            comparisonText={[review.summary, timing.text, lowLoss?.text]
+              .filter(Boolean)
+              .join("\n")}
             card={
               limited ? undefined : { ...card, headline: review.conclusion }
             }
@@ -247,6 +255,87 @@ function Report({
           )}
           <TechnicalScore review={review} replay={replayGame} />
         </details>
+      )}
+      {timing.total > 0 && (
+        <section className="compare sequences">
+          <div className="compare-head">
+            <h3>Was their timing unusually even?</h3>
+            <span>Clock check · outside the score</span>
+          </div>
+          <p>
+            {timing.text}{" "}
+            {clock?.repeated &&
+              !timing.hits.length &&
+              "They were steadier than their opponents, but their own thinking times still varied."}
+          </p>
+          {timing.hits.map(({ first, best, whole }) => (
+            <p key={first.game}>
+              <b>vs {first.opponent}</b> ·{" "}
+              {whole ? "Very steady across the game. " : ""}
+              {best && (
+                <>
+                  On turns {best.start}–{best.end}, at least 12 of 14 moves took{" "}
+                  {best.low === best.high
+                    ? best.low + "s each"
+                    : best.low + "–" + best.high + "s"}
+                  .
+                </>
+              )}
+            </p>
+          ))}
+          <details>
+            <summary>How this clock check works</summary>
+            <p>
+              We use{" "}
+              <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                Lichess’s published timing formulas ↗
+              </a>{" "}
+              on public clocks. We check whole games and stretches of 14 turns,
+              dropping the fastest and slowest turns in each stretch. We show
+              the steadiest qualifying stretch per game. Rounded clocks,
+              familiar positions and playing habits can all produce even timing.
+              This is an independent check. Lichess hasn’t reviewed these games
+              for us.
+            </p>
+          </details>
+        </section>
+      )}
+      {lowLoss && (
+        <div className="compare sequences">
+          <div className="compare-head">
+            <h3>How often did they give very little away?</h3>
+            <span>Move quality · outside the score</span>
+          </div>
+          <p>{lowLoss.text} Simple positions can make this easier.</p>
+          {lowLoss.games.length > 0 && (
+            <details>
+              <summary>Replay these games ({lowLoss.games.length})</summary>
+              {lowLoss.games.map(({ first, average }) => (
+                <div className="seq-short" key={first.game}>
+                  <button type="button" onClick={() => replayGame(first.game)}>
+                    vs {first.opponent} · {(average / 100).toFixed(3)} pawns per
+                    move ↗
+                  </button>
+                </div>
+              ))}
+            </details>
+          )}
+          <p>
+            We use{" "}
+            <a
+              href={sourceUrl.replace(
+                "Statistics.scala",
+                "PlayerAssessment.scala",
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Lichess’s threshold for {source?.speed} ↗
+            </a>{" "}
+            on our selected moves. Lichess evaluates a different set of
+            positions.
+          </p>
+        </div>
       )}
       <Sequences review={review} replay={(r) => replay(own.indexOf(r))} />
       <Comparisons
@@ -907,9 +996,11 @@ export default function FairPlay() {
                 with player names and results. We skip duplicates, repeated
                 positions, the first eight moves, known opening lines, positions
                 with fewer than four legal moves, and positions where one side
-                is already ahead by four pawns or more. We stop after move 50.
-                Every other real decision counts, including sharp positions
-                where one move is clearly best — those carry the most signal.
+                is already ahead by four pawns or more. Stockfish stops after
+                move 50. The separate clock check uses recorded times throughout
+                the game, including the opening. Every other real decision
+                counts, including sharp positions where one move is clearly best
+                — those carry the most signal.
               </p>
               <p>
                 We ask Stockfish for three moves. In the timing comparison we
