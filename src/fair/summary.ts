@@ -21,7 +21,14 @@ function median(values: number[]) {
   return (s[Math.floor((s.length - 1) / 2)] + s[Math.floor(s.length / 2)]) / 2;
 }
 
-export function summarize(rows: Row[], speed = "blitz") {
+function resolveSpeed(rows: Row[], speed?: string): string {
+  if (speed && ["bullet", "blitz", "rapid"].includes(speed)) return speed;
+  const inferred = rows.find((r) => r.speed)?.speed;
+  return inferred || "blitz";
+}
+
+export function summarize(rows: Row[], speed?: string) {
+  const resolvedSpeed = resolveSpeed(rows, speed);
   const ids = [...new Set(rows.filter((r) => !r.peer).map((r) => r.game))];
   const games = ids.map((game) => {
     const group = rows.filter((r) => r.game === game);
@@ -30,7 +37,9 @@ export function summarize(rows: Row[], speed = "blitz") {
       other = count(group.filter((r) => r.peer));
     const first = ownRows[0] || group[0];
     const rating = first?.rating || null;
-    const bar = rating ? expected(rating, speed) : null;
+    const opponentRating = first?.opponentRating || null;
+    const gameSpeed = first?.speed || resolvedSpeed;
+    const bar = rating ? expected(rating, gameSpeed, opponentRating) : null;
     const measured = accuracy(ownRows) ?? 0;
     const top3 = agreement(ownRows, 3) ?? 0;
     const mistakes = own.moves
@@ -104,7 +113,12 @@ export function summarize(rows: Row[], speed = "blitz") {
   const ownRows = rows.filter((r) => !r.peer);
   const measured = accuracy(ownRows);
   const rating = median(qualified.map((g) => g.rating!));
-  const bar = rating ? expected(rating, speed) : null;
+  const oppDiffs = qualified.flatMap((g) => {
+    const o = rows.find((r) => !r.peer && r.game === g.game)?.opponentRating;
+    return o && o > 0 ? [o] : [];
+  });
+  const medianOpp = median(oppDiffs);
+  const bar = rating ? expected(rating, resolvedSpeed, medianOpp) : null;
   return {
     games,
     n,
@@ -120,7 +134,9 @@ export function summarize(rows: Row[], speed = "blitz") {
     measured,
     bar,
     rating: rating ? Math.round(rating) : null,
-    playedLike: measured != null ? playedLikeRating(measured, speed) : null,
+    playedLike:
+      measured != null ? playedLikeRating(measured, resolvedSpeed) : null,
     own: count(ownRows),
+    speed: resolvedSpeed,
   };
 }

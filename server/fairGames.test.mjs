@@ -49,18 +49,18 @@ it("returns only public account context on request and distinguishes terms flags
 it("reports opponent account closures from both platforms", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url) => {
+    vi.fn(async (url, init) => {
       const u = String(url);
-      if (u.includes("lichess.org/api/user/")) {
-        const name = u.split("/").pop();
-        const users = {
-          banned: { id: "Banned", tosViolation: true },
-          quit: { id: "Quit", disabled: true },
-          fine: { id: "Fine" },
-        };
-        return new Response(JSON.stringify(users[name] || {}), {
-          status: users[name] ? 200 : 404,
-        });
+      if (u === "https://lichess.org/api/users") {
+        expect(init?.method).toBe("POST");
+        expect(init?.body).toBe("banned,quit,fine,ghost");
+        return new Response(
+          JSON.stringify([
+            { id: "banned", username: "Banned", tosViolation: true },
+            { id: "quit", username: "Quit", disabled: true },
+            { id: "fine", username: "Fine" },
+          ]),
+        );
       }
       const name = u.split("/").pop();
       return new Response(

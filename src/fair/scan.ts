@@ -5,10 +5,16 @@ import {
   type OpeningEcoEntry,
 } from "../utils/openingEcoLookup";
 import { Chess } from "chess.js";
+export type GameSpeed = "bullet" | "blitz" | "rapid";
 export type Game = { pgn: string; url: string };
 export type Line = { score: number; uci: string };
 export type Row = {
   clockTrace?: ClockTrace;
+  speed?: GameSpeed;
+  clockStep?: 0.1 | 1;
+  isCapture?: boolean;
+  isCheck?: boolean;
+  legalMoves?: number;
   rank: number;
   choices: Line[];
   date: string;
@@ -30,6 +36,34 @@ export type Row = {
   fen: string;
   url: string;
 };
+
+/** Infer standard online time-control bucket from PGN TimeControl ("base+inc"). */
+export function inferSpeedFromTimeControl(tc?: string): GameSpeed | null {
+  const m = /^(\d+)(?:\+(\d+))?$/.exec((tc || "").trim());
+  if (!m) return null;
+  const total = Number(m[1]) + 40 * Number(m[2] || 0);
+  if (!Number.isFinite(total) || total <= 0) return null;
+  if (total < 180) return "bullet";
+  if (total < 480) return "blitz";
+  return "rapid";
+}
+
+/**
+ * Split multi-game PGN text reliably, whether games start with [Event "..."]
+ * or with another header block after a blank line.
+ */
+export function splitPgns(raw: string): string[] {
+  const normalized = raw.replace(/\r\n?/g, "\n").trim();
+  if (!normalized) return [];
+  const byEvent = normalized.split(/\n+(?=\[Event\s)/);
+  const parts =
+    byEvent.length > 1
+      ? byEvent
+      : normalized.split(/\n{2,}(?=\[(?:White|Black|Site|Round|Date|TimeControl)\s)/);
+  return parts
+    .map((p) => p.trim())
+    .filter((p) => /\[\s*(?:White|Black)\s+"/.test(p));
+}
 // The endpoint already returns up to thirty games. Expanding a report should
 // not trigger a second import, even when the browser cache is disabled.
 const recent = new Map<string, { expires: number; games: Game[] }>();
@@ -101,12 +135,19 @@ export function positions(
     Number(h.BlackElo) > 0 &&
     Math.abs(Number(h.WhiteElo) - Number(h.BlackElo)) <= 150;
   const tc = /^\d+(?:\+(\d+))?$/.exec(h.TimeControl);
+  const speed = inferSpeedFromTimeControl(h.TimeControl) ?? undefined;
   const comments = new Map(chess.getComments().map((c) => [c.fen, c.comment]));
+  const hasFractionalClock = [...comments.values()].some((c) =>
+    /\[%clk \d+:\d+:\d+\.\d+\]/.test(c),
+  );
+  const clockStep: 0.1 | 1 = hasFractionalClock ? 0.1 : 1;
   const last: Record<string, number | undefined> = {};
   const history = chess.history({ verbose: true });
   const clockTrace: ClockTrace = {
     times: [],
     duration: tc ? parseInt(h.TimeControl, 10) + 40 * Number(tc[1] || 0) : 0,
+    clockStep,
+    speed,
   };
   const opening = Math.max(
     16,
@@ -138,15 +179,17 @@ export function positions(
     const pos = m.before.split(" ").slice(0, 4).join(" ");
     if (visited.has(pos)) return [];
     visited.add(pos);
-    if (
-      i < opening ||
-      (peer && !similar) ||
-      new Chess(m.before).moves().length < 4
-    )
-      return [];
+    if (i < opening || (peer && !similar)) return [];
+    const legalMoves = new Chess(m.before).moves().length;
+    if (legalMoves < 4) return [];
     return [
       {
         clockTrace: peer ? undefined : clockTrace,
+        speed,
+        clockStep,
+        isCapture: Boolean(m.captured),
+        isCheck: m.san.includes("+") || m.san.includes("#"),
+        legalMoves,
         rating: Number(white ? h.WhiteElo : h.BlackElo) || null,
         opponentRating: Number(white ? h.BlackElo : h.WhiteElo) || null,
         result:
@@ -204,16 +247,17 @@ type Result = Omit<Row, "game" | "url">;
 const completed = new Map<string, { id: string; rows: Result[] }>();
 function engine(worker: Worker, signal: AbortSignal) {
   let dead = false;
-  return function evaluate(fen: string) {
+  function evaluate(fen: string) {
     signal.throwIfAborted();
-    // A dead worker answers nothing; skip instead of stalling the scan.
+    // A dead or desynced worker must never answer subsequent positions.
     if (dead) return Promise.resolve<Line[]>([]);
     return new Promise<Line[]>((resolve, reject) => {
       const lines: Line[] = [];
       let stopping = false;
       let timer: ReturnType<typeof setTimeout>;
       // Cancellation is the only fatal outcome. Anything else skips one
-      // position and lets the scan continue.
+      // position and marks a timed-out worker for respawn so stale bestmove
+      // lines cannot corrupt the next FEN.
       const abort = () => {
         cleanup();
         reject(Error("Scan stopped."));
@@ -221,13 +265,16 @@ function engine(worker: Worker, signal: AbortSignal) {
       function cleanup() {
         clearTimeout(timer);
         signal.removeEventListener("abort", abort);
+        worker.onmessage = null;
       }
       const giveUp = () => {
+        dead = true;
         cleanup();
         resolve(lines[0] ? lines : []);
       };
       timer = setTimeout(() => {
-        // Ask a long search to wrap up, then take whatever it found.
+        // Ask a long search to wrap up, then take whatever it found and
+        // mark the worker for replacement if it fails to emit bestmove.
         if (stopping) return giveUp();
         stopping = true;
         worker.postMessage("stop");
@@ -247,7 +294,11 @@ function engine(worker: Worker, signal: AbortSignal) {
         if (m && !text.includes("bound"))
           lines[Number(m[1]) - 1] = {
             score:
-              m[2] === "cp" ? Number(m[3]) : Math.sign(Number(m[3])) * 10000,
+              m[2] === "cp"
+                ? Number(m[3])
+                : Number(m[3]) === 0
+                  ? 0
+                  : Math.sign(Number(m[3])) * 10000,
             uci: m[4],
           };
         if (text.startsWith("bestmove ")) {
@@ -258,7 +309,8 @@ function engine(worker: Worker, signal: AbortSignal) {
       worker.postMessage("position fen " + fen);
       worker.postMessage("go depth 10");
     });
-  };
+  }
+  return { evaluate, isDead: () => dead };
 }
 
 export async function scan(
@@ -316,38 +368,54 @@ export async function scan(
       Math.min(3, Math.floor((navigator.hardwareConcurrency || 2) / 2)),
     ),
   );
-  const run = async () => {
+  const createWorker = () => {
     const worker = new Worker(
       typeof WebAssembly === "object"
         ? "/fair-engine/stockfish.wasm.js"
         : "/stockfish.js",
     );
     workers.push(worker);
-    const evaluate = engine(worker, signal);
     worker.postMessage("uci");
     worker.postMessage("setoption name Hash value 16");
     worker.postMessage("setoption name MultiPV value 3");
+    return { worker, handle: engine(worker, signal) };
+  };
+  const run = async () => {
+    let { worker, handle } = createWorker();
+    const respawn = () => {
+      try {
+        worker.terminate();
+      } catch {
+        /* ignore */
+      }
+      const next = createWorker();
+      worker = next.worker;
+      handle = next.handle;
+    };
     while (cursor < tasks.length) {
       const { moves, game, key, url, id } = tasks[cursor++];
+      if (handle.isDead()) respawn();
       // A clean hash at each game boundary keeps results independent of worker order.
       worker.postMessage("ucinewgame");
       const rows: Result[] = [];
       let previous: { fen: string; lines: Line[] } | undefined;
       for (const t of moves) {
         signal.throwIfAborted();
+        if (handle.isDead()) respawn();
         const choices: Line[] =
           previous && previous.fen === t.fen
             ? previous.lines
-            : await evaluate(t.fen);
+            : await handle.evaluate(t.fen);
         previous = undefined;
         if (!choices.length) {
+          if (handle.isDead()) respawn();
           // The engine could not finish this position; leave it out.
           finished++;
           continue;
         }
         const score = choices[0].score;
-        // Ignore decided positions. Every other real decision counts,
-        // including sharp ones where one move is clearly best.
+        // Ignore decided positions. Every other real decision counts;
+        // downstream scoring weights moves by complexity (#1 - #2 gap).
         if (
           choices.length === 3 &&
           choices[1] &&
@@ -358,13 +426,19 @@ export async function scan(
           let playedScore;
           if (rank) playedScore = choices[rank - 1].score;
           else {
-            const reply = await evaluate(t.after);
-            if (!reply.length) {
-              finished++;
-              continue;
+            const afterGame = new Chess(t.after);
+            if (afterGame.isGameOver()) {
+              playedScore = afterGame.isCheckmate() ? 10000 : 0;
+            } else {
+              const reply = await handle.evaluate(t.after);
+              if (!reply.length) {
+                if (handle.isDead()) respawn();
+                finished++;
+                continue;
+              }
+              previous = { fen: t.after, lines: reply };
+              playedScore = -reply[0].score;
             }
-            previous = { fen: t.after, lines: reply };
-            playedScore = -reply[0].score;
           }
           const { uci, after, ...info } = t;
           const row = {

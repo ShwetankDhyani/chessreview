@@ -48,3 +48,45 @@ it("uses strict speed thresholds and excludes short samples, peers and unknown s
   ).toBeNull();
   expect(lowLossReview(rows)).toBeNull();
 });
+
+import { complexityClockCorrelation } from "./clockReview";
+it("avoids false positives on calm rapid and 1s-rounded blitz clocks", () => {
+  // Calm rapid human taking 8-12s/move (CV ~0.103).
+  expect(
+    checkClock({
+      times: [null, 8, 9, 10, 11, 12, 10, 10, 9, 11, 10, 8, 12, 10, 10],
+      duration: 600,
+      clockStep: 1,
+    })?.best,
+  ).toBeNull();
+  // Blitz player 5-6s on 1s rounded clock (CV ~0.091).
+  expect(
+    checkClock({
+      times: [null, 5, 5, 6, 5, 5, 6, 5, 6, 5, 5, 6, 5, 6, 5],
+      duration: 300,
+      clockStep: 1,
+    })?.best,
+  ).toBeNull();
+});
+it("measures thinking-time vs complexity correlation", () => {
+  const mk = (gap: number, seconds: number, isCapture = false): Row =>
+    ({
+      peer: false,
+      seconds,
+      remaining: 90,
+      isCapture,
+      choices: [
+        { score: gap, uci: "a1a2" },
+        { score: 0, uci: "b1b2" },
+      ],
+    }) as Row;
+  // Human: longer on closer (harder) positions.
+  const human = Array.from({ length: 24 }, (_, i) =>
+    mk(i * 10, Math.max(1, 25 - i)),
+  );
+  expect(complexityClockCorrelation(human)?.rho).toBeGreaterThan(0.8);
+  expect(complexityClockCorrelation(human)?.flat).toBe(false);
+  // Uniform tab-switcher: constant 5s on all complexities.
+  const flat = Array.from({ length: 24 }, (_, i) => mk(i * 10, 5 + (i % 2) * 0.1));
+  expect(complexityClockCorrelation(flat)?.flat).toBe(true);
+});

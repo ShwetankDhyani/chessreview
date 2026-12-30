@@ -83,33 +83,71 @@ export async function fairGames(req, res) {
       ].slice(0, 40);
       const out = {};
       if (names.length) {
-        // Avoid concurrent profile requests competing with game imports.
-        for (const name of names) {
-          if (signal.aborted) break;
+        if (platform === "Lichess") {
+          // Use Lichess's bulk endpoint (up to 300 users in one request) to
+          // avoid 40 sequential round-trips, timeouts, and HTTP 429 limits.
           try {
-            if (platform === "Lichess") {
-              const u = await (
-                await get("https://lichess.org/api/user/" + name)
-              ).json();
-              out[name] = u.tosViolation
-                ? "fair_play"
-                : u.disabled
-                  ? "closed"
-                  : "ok";
-            } else {
+            const response = await fetch("https://lichess.org/api/users", {
+              method: "POST",
+              signal,
+              redirect: "error",
+              headers: {
+                "User-Agent": CHESSCOM_USER_AGENT,
+                "Content-Type": "text/plain",
+                Accept: "application/json",
+              },
+              body: names.join(","),
+            });
+            if (response.status === 429) {
+              res.setHeader(
+                "Retry-After",
+                response.headers.get("Retry-After") || "60",
+              );
+              return send(429, out);
+            }
+            if (response.ok) {
+              const users = await response.json();
+              if (Array.isArray(users)) {
+                for (const u of users) {
+                  const key = String(u?.id || u?.username || "").toLowerCase();
+                  if (!key || !names.includes(key)) continue;
+                  out[key] = u.tosViolation
+                    ? "fair_play"
+                    : u.disabled
+                      ? "closed"
+                      : "ok";
+                }
+              }
+            }
+          } catch (error) {
+            if (error.status === 429) return send(429, out);
+          }
+        } else {
+          // Chess.com has no bulk endpoint; probe the first profile before
+          // fanning out in small batches of 4 so a 429 stops after 1 request.
+          let rateLimited = false;
+          const fetchOne = async (playerName) => {
+            if (signal.aborted || rateLimited) return;
+            try {
               const d = await (
-                await get("https://api.chess.com/pub/player/" + name)
+                await get("https://api.chess.com/pub/player/" + playerName)
               ).json();
-              out[name] =
+              out[playerName] =
                 typeof d.status === "string" && d.status.startsWith("closed")
                   ? d.status.includes("fair_play")
                     ? "fair_play"
                     : "closed"
                   : "ok";
+            } catch (error) {
+              if (error.status === 429) rateLimited = true;
             }
-          } catch (error) {
-            if (error.status === 429) return send(429, out);
+          };
+          await fetchOne(names[0]);
+          for (let i = 1; i < names.length && !rateLimited; i += 4) {
+            if (signal.aborted) break;
+            await Promise.all(names.slice(i, i + 4).map(fetchOne));
           }
+          if (rateLimited) return send(429, out);
         }
       }
       return send(200, out);
