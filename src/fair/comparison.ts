@@ -115,7 +115,20 @@ export function comparison(data: Data) {
     ? `Precise stretches in ${runs.length} of ${count} eligible games. ${context}`
     : "";
   const short = shortExamples(data);
+  const conclusion = !range
+    ? card.headline
+    : (report.tier === "thin" ? "Early read · " : "") +
+      {
+        none: "Little evidence of engine help",
+        mixed: "Mixed evidence of engine help",
+        review: "Unusual play worth reviewing",
+      }[card.level];
+  const gameShare = range
+    ? `${report.percent}% of games stood out (${report.flagged} of ${report.n}). This measures how often the player beat their rating estimate. It cannot tell us the odds of cheating.`
+    : "";
   const summary = [
+    gameShare,
+    peerLine,
     range
       ? "Signal strength " +
         score +
@@ -138,8 +151,7 @@ export function comparison(data: Data) {
     clock && !card.findings.some((f) => f.text === clock.text)
       ? clock.text + "."
       : "",
-    frequency,
-    peerLine,
+    !range ? frequency : "",
     report.rating
       ? "Player vs ChessReview estimates for " +
         report.rating +
@@ -159,6 +171,8 @@ export function comparison(data: Data) {
     .filter(Boolean)
     .join("\n");
   return {
+    conclusion,
+    gameShare,
     short,
     pairs,
     card,

@@ -9,7 +9,12 @@ import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, type Row } from "./scan";
 import { accountStatus, opponentStatus, statusLabel } from "./status";
 import { comparison } from "./comparison";
-import { Strength, Comparisons, Sequences } from "./ComparisonPanel";
+import {
+  Strength,
+  Comparisons,
+  Sequences,
+  TechnicalScore,
+} from "./ComparisonPanel";
 import "./fair.css";
 import Detective from "./Detective";
 import "./detect.css";
@@ -44,7 +49,7 @@ function Report({
   const { n, heading, reason } = summary;
   const review = useMemo(() => comparison(data), [data]);
   const { card, range } = review;
-  const { clock, runs } = card.clues;
+  const { clock } = card.clues;
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
   const row = own[index] || own[0];
@@ -104,7 +109,9 @@ function Report({
             data={data}
             bans={bans}
             comparisonText={review.summary}
-            card={limited ? undefined : card}
+            card={
+              limited ? undefined : { ...card, headline: review.conclusion }
+            }
           />
           <button type="button" onClick={onReset}>
             ← New check
@@ -121,8 +128,8 @@ function Report({
           <b>{playerStatus}</b>
           {flaggedAccount && (
             <span>
-              The platform’s record doesn’t identify which games were affected.
-              The move comparison below is independent.
+              The platform hasn’t said which games were affected. Below, we look
+              only at the moves and clocks in this sample.
             </span>
           )}
         </div>
@@ -133,7 +140,7 @@ function Report({
             {received} {received === 1 ? "game" : "games"} scanned ·{" "}
             {own.length} moves checked
           </small>
-          <h2>{limited ? heading : card.headline}</h2>
+          <h2>{limited ? heading : review.conclusion}</h2>
           {limited ? (
             <p>{reason}</p>
           ) : !range ? (
@@ -144,40 +151,32 @@ function Report({
               3 games, 2 opponents and 60 checked moves.
             </p>
           ) : (
-            <p>
-              {clock?.repeated
-                ? clock.text +
-                  ". A regular pace can also reflect habit or the time control."
-                : card.grade <= 2 && runs.length
-                  ? "A few moves can be much stronger than the rest of a game. Replay the highlighted decisions to see what was happening on the board."
-                  : card.level === "review"
-                    ? "Several checks stood out. Review the games to see whether tactics or familiar positions explain the pattern."
-                    : card.level === "mixed"
-                      ? "Some moves stood out. More games can help show whether this pattern repeats."
-                      : card.grade
-                        ? "The available checks show little on their own. Review the moves for context."
-                        : summary.flagged
-                          ? "Some games beat the rating estimate, but the pattern didn’t hold across the sample."
-                          : "The overall checks stayed below their review thresholds."}
-            </p>
-          )}
-          {!limited && card.findings.length > 0 && (
-            <details className="case-why">
-              <summary>What stood out ({card.findings.length})</summary>
-              <ul className="case-findings">
-                {card.findings.map((f) => (
-                  <li key={f.key} data-weight={f.weight}>
-                    {f.text}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {range && (
-            <p className="score-note">
-              The score uses {summary.decisions} moves from {n} qualifying
-              games. It can’t tell you the chance someone cheated.
-            </p>
+            <>
+              <p>
+                {clock?.repeated
+                  ? clock.text + ". Steady timing alone can reflect habit."
+                  : card.findings[0]?.text
+                    ? card.findings[0].text + "."
+                    : "Across these games, the player’s moves didn’t trigger any of our checks for repeated unusual play."}
+              </p>
+              <p>
+                {review.pairs.length >= 3
+                  ? review.peerLine
+                  : "We don’t have enough games against similarly rated opponents for a reliable side-by-side comparison."}
+              </p>
+              <p className="score-note">
+                {n === received
+                  ? "Every game had a rating and at least ten checked moves"
+                  : n +
+                    " of " +
+                    received +
+                    " games had a rating and at least ten checked moves"}
+                .{" "}
+                {card.level === "review"
+                  ? "Consider a private report to the platform."
+                  : "These games alone can’t establish cheating."}
+              </p>
+            </>
           )}
           {expand && (
             <button type="button" className="fp-go" onClick={expand}>
@@ -185,8 +184,28 @@ function Report({
             </button>
           )}
         </div>
-        <Strength review={review} replay={replayGame} />
+        <Strength review={review} />
       </div>
+      {range && (
+        <details className="fp-signals score-details">
+          <summary>How we reached this conclusion</summary>
+          <p>
+            We checked {summary.decisions} moves in {n} games. The score
+            combines seven checks for unusual moves and timing. A higher score
+            means more checks were triggered or the differences were larger.
+          </p>
+          {card.findings.length > 0 && (
+            <ul className="case-findings">
+              {card.findings.map((f) => (
+                <li key={f.key} data-weight={f.weight}>
+                  {f.text}
+                </li>
+              ))}
+            </ul>
+          )}
+          <TechnicalScore review={review} replay={replayGame} />
+        </details>
+      )}
       <Sequences review={review} replay={(r) => replay(own.indexOf(r))} />
       <Comparisons
         replay={replayGame}

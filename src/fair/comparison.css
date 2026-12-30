@@ -336,3 +336,46 @@
 .fp .seq-short button:is(:hover, :focus-visible) {
   text-decoration: underline;
 }
+.game-share > div:first-child {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.game-share strong {
+  color: var(--tone);
+  font: 700 44px/1 var(--mono);
+  letter-spacing: -0.05em;
+}
+.game-meter {
+  display: flex;
+  gap: 3px;
+  margin-top: 16px;
+}
+.game-meter i {
+  height: 20px;
+  flex: 1;
+  background: #354743;
+  border-radius: 3px;
+  max-width: 50px;
+}
+.game-meter i[data-lit="true"] {
+  background: var(--tone);
+}
+.fp .game-share p:last-child {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+  color: #c6d6cf;
+}
+.fp .score-details {
+  margin: 0 0 18px;
+}
+.fp .technical {
+  --tone: #bbdfcf;
+  margin-top: 15px;
+  max-width: 640px;
+}
+.fp .compare-grid p {
+  font-size: 13px;
+  color: #c2d5cb;
+}
