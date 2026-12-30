@@ -9,7 +9,7 @@ import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, type Row } from "./scan";
 import { accountStatus, opponentStatus, statusLabel } from "./status";
 import { comparison } from "./comparison";
-import { Strength, Comparisons } from "./ComparisonPanel";
+import { Strength, Comparisons, Sequences } from "./ComparisonPanel";
 import "./fair.css";
 import Detective from "./Detective";
 import "./detect.css";
@@ -44,6 +44,7 @@ function Report({
   const { n, heading, reason } = summary;
   const review = useMemo(() => comparison(data), [data]);
   const { card, range } = review;
+  const { clock, runs } = card.clues;
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
   const row = own[index] || own[0];
@@ -144,13 +145,20 @@ function Report({
             </p>
           ) : (
             <p>
-              {card.level === "review"
-                ? "Several checks stood out. Review the games to see whether tactics or familiar positions explain the pattern."
-                : card.level === "mixed"
-                  ? "Some moves stood out. More games can help show whether this pattern repeats."
-                  : card.grade
-                    ? "The available checks show little on their own. Review the moves for context."
-                    : "No available check crossed its review threshold."}
+              {clock?.repeated
+                ? clock.text +
+                  ". A regular pace can also reflect habit or the time control."
+                : card.grade <= 2 && runs.length
+                  ? "A few moves can be much stronger than the rest of a game. Replay the highlighted decisions to see what was happening on the board."
+                  : card.level === "review"
+                    ? "Several checks stood out. Review the games to see whether tactics or familiar positions explain the pattern."
+                    : card.level === "mixed"
+                      ? "Some moves stood out. More games can help show whether this pattern repeats."
+                      : card.grade
+                        ? "The available checks show little on their own. Review the moves for context."
+                        : summary.flagged
+                          ? "Some games beat the rating estimate, but the pattern didn’t hold across the sample."
+                          : "The overall checks stayed below their review thresholds."}
             </p>
           )}
           {!limited && card.findings.length > 0 && (
@@ -179,6 +187,7 @@ function Report({
         </div>
         <Strength review={review} replay={replayGame} />
       </div>
+      <Sequences review={review} replay={(r) => replay(own.indexOf(r))} />
       <Comparisons
         replay={replayGame}
         review={review}
@@ -239,6 +248,12 @@ function Report({
             Based on accuracy alone, these qualifying moves roughly match our
             estimate for a {review.report.playedLike}-rated player. The median
             game rating was {review.report.rating}.
+          </p>
+        )}
+        {clock && (
+          <p>
+            {clock.text}. This compares the middle half of move times relative
+            to each side’s usual pace. It skips time scrambles.
           </p>
         )}
         <Signals data={data} />
@@ -753,6 +768,31 @@ export default function FairPlay() {
                 meter scales that total to 100. Up to 2 points is low, 3 or 4 is
                 mixed, and 5 or more is strong. Missing clock data earns no
                 timing point. Platform actions never change the score.
+              </p>
+              <p>
+                For a precise stretch, we look at eight decisions within ten
+                turns. We skip positions with an advantage of three pawns or
+                more or a gap of at least 1.5 pawns between the best two moves.
+                At least five moves must match Stockfish’s first choice and the
+                average loss must be at most 0.15 pawns. We show the lowest-loss
+                stretch per game. Longer games offer more chances to find one.
+              </p>
+              <p>
+                When only eight or nine moves were checked, we offer a replay if
+                at least two thirds matched the first choice, at least half were
+                close decisions and the average loss was at most 0.15 pawns.
+                These games never affect the score.
+              </p>
+              <p>
+                Standout games earn one point if they make up at least half the
+                sample, or if they include precise stretches against three
+                different opponents. At 80% standouts they earn two points
+                instead. The timing point can also come from a steadier pace in
+                at least three quarters of eight or more games against at least
+                five opponents. We divide the middle half’s time range by the
+                median move time. The player’s median spread must be at least a
+                third smaller. Each side needs ten timed moves above 30 seconds
+                on the clock and a median thinking time of at least two seconds.
               </p>
               <p>
                 We show an initial score with at least three qualifying games,

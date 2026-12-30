@@ -48,7 +48,7 @@ const sample = (goods: boolean[], seconds = 3) =>
 it("states the measured numbers even when nothing fired", () => {
   const card = scorecard(evidence(sample([false, false, false, false, false])));
   expect(card.findings).toEqual([]);
-  expect(card.headline).toBe("Nothing stood out");
+  expect(card.headline).toBe("No broad pattern stood out");
   expect(card.level).toBe("none");
   expect(card.verdict).toContain("% vs");
   expect(card.verdict).toContain("expected");
@@ -130,9 +130,15 @@ it("excludes short and unrated games from all score inputs", () => {
   const extras = sample([true, true])
     .map((r) => ({ ...r, game: r.game + 5, rating: r.game ? null : 1500 }))
     .filter((r, i) => i < 9 || r.game === 6);
-  expect(comparison(evidence([...rows, ...extras])).summary).toBe(
-    comparison(evidence(rows)).summary,
-  );
+  const original = comparison(evidence(rows));
+  const withExtras = comparison(evidence([...rows, ...extras]));
+  expect(withExtras.range).toEqual(original.range);
+  expect(withExtras.card).toEqual(original.card);
+  expect(withExtras.metrics).toEqual(original.metrics);
+  expect(withExtras.short).toHaveLength(1);
+  expect(withExtras.short[0].first.game).toBe(5);
+  expect(withExtras.summary).toContain("Short game outside the score");
+  expect(comparison(evidence(extras.slice(0, 7))).short).toHaveLength(0);
 });
 it("compares both sides on the shared games only", () => {
   const rows = sample([true, false, false, false, false]);
@@ -144,4 +150,92 @@ it("compares both sides on the shared games only", () => {
     "1 shared game, the player stood out in 1 and opponents in 0",
   );
   expect(c.report.n).toBe(5);
+});
+
+it("finds short precise stretches buried in otherwise uneven games", () => {
+  const rows = sample([false, false, false, false, false]).map((r, i) =>
+    i % 24 >= 8 && i % 24 < 16 ? { ...r, rank: 1, match: true, loss: 0 } : r,
+  );
+  const c = comparison(evidence(rows));
+  expect(c.card.clues.runs).toHaveLength(5);
+  expect(c.card.clues.runs[0].first).toBe(rows[8]);
+  expect(c.card.clues.runs[0].last).toBe(rows[15]);
+  expect(c.report.flagged).toBe(0);
+  expect(c.card.findings.some((f) => f.key === "games")).toBe(false);
+  expect(c.summary).toContain("Precise stretches in 5 of 5");
+});
+
+it("counts each game once, ignores forced or decided moves, and never bridges long gaps", () => {
+  const rows = sample([true, true, true, true, true])
+    .filter((r, i) => i % 24 < 10)
+    .map((r, i) => {
+      if (i % 10 >= 3) return r;
+      if (r.game === 1 || r.game === 2)
+        return {
+          ...r,
+          choices: [
+            { score: r.game === 1 ? 210 : -301, uci: "a" },
+            { score: r.game === 1 ? 10 : -302, uci: "b" },
+          ],
+        };
+      if (r.game === 3)
+        return {
+          ...r,
+          fen: r.fen.split(" ").slice(0, 5).join(" ") + " " + ((i % 10) - 5),
+        };
+      return r;
+    });
+  const c = comparison(evidence(rows));
+  expect(c.card.clues.runs.map((r) => r.first.game)).toEqual([0, 4]);
+  expect(c.card.clues.count).toBe(2);
+});
+
+it("credits repeated precise standout games against distinct opponents below half the sample", () => {
+  const rows = sample([
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const c = comparison(evidence(rows));
+  expect(c.card.findings.find((f) => f.key === "games")?.weight).toBe(1);
+  const repeat = rows.map((r) => (r.game < 3 ? { ...r, opponent: "Same" } : r));
+  expect(
+    comparison(evidence(repeat)).card.findings.some((f) => f.key === "games"),
+  ).toBe(false);
+});
+
+it("compares paired clock spread and recalculates it after omitting each game", () => {
+  const rows = sample(Array(8).fill(false), 8);
+  const peers = rows.map((r, i) => ({
+    ...r,
+    peer: true,
+    seconds: i % 2 ? 16 : 3,
+  }));
+  const c = comparison(evidence([...rows, ...peers]));
+  expect(c.card.clues.clock).toMatchObject({
+    repeated: true,
+    total: 8,
+    steadier: 8,
+  });
+  expect(c.card.findings.map((f) => f.key)).toEqual(["timing"]);
+  expect(c.range).toMatchObject({ low: 0, high: 7 });
+  expect(c.card.clues.context).toContain("opponents in 0");
+  for (const update of [
+    { seconds: null },
+    { seconds: 1 },
+    { remaining: 30 },
+    { seconds: 4 },
+  ])
+    expect(
+      comparison(
+        evidence([...rows, ...peers.map((r) => ({ ...r, ...update }))]),
+      ).card.grade,
+    ).toBe(0);
 });

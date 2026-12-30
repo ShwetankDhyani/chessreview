@@ -1,3 +1,4 @@
+import { shortExamples } from "./patterns";
 import { agreement, evidence } from "./evidence";
 import { scorecard } from "./scorecard";
 import { summarize } from "./summary";
@@ -15,7 +16,8 @@ export function comparison(data: Data) {
   const ids = new Set(games.map((g) => g.game));
   const moves = data.own.filter((r) => ids.has(r.game));
   // Keep the same population for every aggregate and for the sensitivity test.
-  const eligible = evidence(moves, data.speed);
+  const pairedRows = [...moves, ...data.peers.filter((r) => ids.has(r.game))];
+  const eligible = evidence(pairedRows, data.speed);
   const { report } = eligible;
   const card = scorecard(eligible);
   const score = points(card.grade);
@@ -28,7 +30,7 @@ export function comparison(data: Data) {
         value: points(
           scorecard(
             evidence(
-              moves.filter((r) => r.game !== g.game),
+              pairedRows.filter((r) => r.game !== g.game),
               data.speed,
             ),
           ).grade,
@@ -108,6 +110,11 @@ export function comparison(data: Data) {
         range.high +
         " when we leave out one game at a time."
     : "";
+  const { runs, count, context, clock } = card.clues;
+  const precisionLine = runs.length
+    ? `Precise stretches in ${runs.length} of ${count} eligible games. ${context}`
+    : "";
+  const short = shortExamples(data);
   const summary = [
     range
       ? "Signal strength " +
@@ -119,6 +126,17 @@ export function comparison(data: Data) {
         " qualifying games. " +
         rangeText +
         " This measures move patterns. It can’t establish whether someone cheated."
+      : "",
+    precisionLine,
+    ...short.map((g) => "Short game outside the score " + g.text),
+    ...runs
+      .slice(0, 3)
+      .map(
+        (r) =>
+          `vs ${r.first.opponent} from ${r.first.move} · ${r.matches}/8 first choices · ${(r.loss / 100).toFixed(2)} pawns lost per decision`,
+      ),
+    clock && !card.findings.some((f) => f.text === clock.text)
+      ? clock.text + "."
       : "",
     frequency,
     peerLine,
@@ -141,6 +159,7 @@ export function comparison(data: Data) {
     .filter(Boolean)
     .join("\n");
   return {
+    short,
     pairs,
     card,
     range,

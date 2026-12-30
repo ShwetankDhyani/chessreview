@@ -1,4 +1,5 @@
 import type { evidence } from "./evidence";
+import { patterns } from "./patterns";
 import { agreement } from "./benchmarks";
 
 type Data = ReturnType<typeof evidence>;
@@ -14,10 +15,12 @@ export type Scorecard = {
   verdict: string;
   findings: Finding[];
   closest: string;
+  clues: ReturnType<typeof patterns>;
 };
 
 export function scorecard(d: Data): Scorecard {
   const { report, spread, run, fastBest, own } = d;
+  const clues = patterns(own, d.peers, d.games);
   const bar = report.bar;
   const findings: Finding[] = [];
   const top3 = agreement(own, 3) ?? 0;
@@ -107,6 +110,10 @@ export function scorecard(d: Data): Scorecard {
         fastBest.slow.toFixed(1) +
         "s on everything else",
     });
+  else if (clues.clock?.repeated)
+    findings.push({ key: "timing", weight: 1, text: clues.clock.text });
+  // Count these as alternative ways to meet the same criterion, never
+  // extra points for the same clock data or overlapping sequences.
   if (report.n >= 3 && report.flagged * 2 >= report.n)
     findings.push({
       key: "games",
@@ -117,16 +124,31 @@ export function scorecard(d: Data): Scorecard {
         report.n +
         " games cleared the rating bar on their own",
     });
+  else if (clues.repeated >= 3)
+    findings.push({
+      key: "games",
+      weight: 1,
+      text: `Against ${clues.repeated} different opponents, a game above the rating estimate also contained a precise stretch`,
+    });
   const grade = findings.reduce((sum, f) => sum + f.weight, 0);
-  const headline = !findings.length
-    ? "Nothing stood out"
-    : grade <= 2
-      ? "Weak signals only"
-      : grade <= 4
-        ? "Some signals line up"
-        : grade <= 7
-          ? "A strong, repeated pattern"
-          : "Several strong signals";
+  const headline =
+    grade <= 2 && clues.clock?.repeated && clues.runs.length >= 2
+      ? "Precise stretches and a steady clock"
+      : grade <= 2 && clues.clock?.repeated
+        ? "A steadier pace than opponents"
+        : grade <= 2 && clues.runs.length >= 2
+          ? "Precise stretches in " + clues.runs.length + " games"
+          : !findings.length
+            ? report.flagged || clues.runs.length
+              ? "Individual highlights, no broad pattern"
+              : "No broad pattern stood out"
+            : grade <= 2
+              ? "Weak signals only"
+              : grade <= 4
+                ? "Some signals line up"
+                : grade <= 7
+                  ? "A strong, repeated pattern"
+                  : "Several strong signals";
   const level = !findings.length
     ? "none"
     : grade <= 2
@@ -186,6 +208,7 @@ export function scorecard(d: Data): Scorecard {
     : "";
   return {
     level,
+    clues,
     grade,
     headline: glimpse
       ? "A first glimpse, nothing more"
