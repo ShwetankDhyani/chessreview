@@ -22,50 +22,20 @@ export interface CoffeePitchLine {
 
 const LINES: Record<CoffeePitchContext, CoffeePitchLine[]> = {
   review: [
-    {
-      text: "It looks like you just reviewed a game without seeing a single ad. Want to keep it that way?",
-      cta: "Buy me a coffee",
-    },
-    {
-      text: "Stockfish worked hard on that game. I worked hard keeping the 24 GB server awake.",
-      cta: "Fuel the dev",
-    },
-    {
-      text: "Your blunders are safe with me. My server bill, slightly less so.",
-      cta: "Tip a coffee",
-    },
-    {
-      text: "Zero paywalls, zero popups, one solo dev running on caffeine and hope.",
-      cta: "Buy me a coffee",
-    },
+    { text: "Zero ads, one tired dev.", cta: "Coffee?" },
+    { text: "24 GB server runs on caffeine.", cta: "Tip" },
+    { text: "Saved your blunders. Save my bill?", cta: "Coffee?" },
+    { text: "No paywall. Just pure espresso.", cta: "Fuel dev" },
   ],
   cheat: [
-    {
-      text: "It looks like you’re playing chess detective! My 6–8 core server is running on pure espresso.",
-      cta: "Buy me a coffee",
-    },
-    {
-      text: "Running honest stats for free isn’t cheap. A coffee helps keep the scanner sharp.",
-      cta: "Fuel the scanner",
-    },
-    {
-      text: "No ban hammer here — just math, transparency, and one tired developer.",
-      cta: "Tip a coffee",
-    },
+    { text: "Playing detective? Fuel the scanner.", cta: "Coffee?" },
+    { text: "Honest stats are free. Espresso isn’t.", cta: "Tip" },
+    { text: "6–8 cores, zero ads.", cta: "Coffee?" },
   ],
   predictor: [
-    {
-      text: "The odds say you’ll enjoy this site ad-free. The odds my server runs itself are 0%.",
-      cta: "Buy me a coffee",
-    },
-    {
-      text: "Crunching Elo, tilt, and clock math for free. One coffee buys another late-night feature!",
-      cta: "Fuel the dev",
-    },
-    {
-      text: "Don’t bet the house — just toss a coffee if you liked the matchup breakdown.",
-      cta: "Tip a coffee",
-    },
+    { text: "Odds say you hate ads.", cta: "Coffee?" },
+    { text: "Free Elo math, late-night code.", cta: "Tip" },
+    { text: "Liked the matchup breakdown?", cta: "Coffee?" },
   ],
 };
 
