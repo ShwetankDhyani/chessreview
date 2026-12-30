@@ -100,19 +100,63 @@ export function HelpModal({
           </div>
         ) : (
           <div className="space-y-4 text-sm text-chess-subtext leading-relaxed">
-            <p className="font-semibold text-chess-text">
-              Hi, I’m Shwetank.
-            </p>
-            <p>
-              I run ChessReview on my own. Hundreds of people come here every
-              day to go back through their games, and I love that it’s become
-              part of how they play.
-            </p>
-            <p>
-              Keeping the site fast with that many people using it takes
-              server capacity, and I cover those bills myself. If you’d like
-              to help with that, there’s a Ko-fi link below. Either way,
-              thanks for spending some of your chess time here.
+            <div className="space-y-1.5">
+              <p className="text-[17px] font-bold leading-snug tracking-tight text-chess-text">
+                No ads. No paywall. Just one guy &amp; Stockfish.
+              </p>
+              <p className="text-[13px] text-chess-subtext">
+                I’m Shwetank, and I build ChessReview solo — free, unlimited, and
+                without forcing you to sign up.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-chess-hairline bg-chess-bg/55 p-3.5 text-[12px]">
+              <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-chess-muted">
+                Estimated monthly upkeep
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-chess-subtext">Domain &amp; DNS</span>
+                  <span className="font-mono text-chess-text whitespace-nowrap">
+                    ~$1–2 / mo
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-chess-subtext">
+                    Hosting, API &amp; storage
+                    <span className="block text-[10px] text-chess-muted">
+                      scales up as traffic spikes
+                    </span>
+                  </span>
+                  <span className="font-mono text-chess-text whitespace-nowrap">
+                    ~$0–25 / mo
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-chess-subtext">
+                    Dev time &amp; late-night fixes
+                    <span className="block text-[10px] text-chess-muted">
+                      reviews, Cheat Detect, Predictor
+                    </span>
+                  </span>
+                  <span className="font-mono text-chess-text whitespace-nowrap">
+                    ~20+ hrs / mo
+                  </span>
+                </div>
+                <div className="my-2 border-t border-chess-hairline" />
+                <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                  <span className="font-semibold text-chess-text">
+                    Cost to you
+                  </span>
+                  <span className="font-mono font-bold text-chess-accent whitespace-nowrap">
+                    $0.00
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-center text-[13px] font-medium text-chess-text">
+              If it was worth it, buy me a coffee. ☕
             </p>
 
             <a
@@ -120,7 +164,7 @@ export function HelpModal({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => hapticSoft()}
-              className="group inline-flex w-full items-center gap-3 rounded-xl border border-chess-accent/35 bg-chess-accent/10 px-3.5 py-3 transition-colors hover:border-chess-accent/55 hover:bg-chess-accent/16"
+              className="group inline-flex w-full items-center gap-3 rounded-xl border border-chess-accent/40 bg-chess-accent/10 px-3.5 py-3 transition-colors hover:border-chess-accent/65 hover:bg-chess-accent/15"
             >
               <span
                 className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-chess-accent/30 bg-chess-accent/15 text-chess-accent"
@@ -136,19 +180,23 @@ export function HelpModal({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+                  <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+                  <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+                  <line x1="6" y1="2" x2="6" y2="4" />
+                  <line x1="10" y1="2" x2="10" y2="4" />
+                  <line x1="14" y1="2" x2="14" y2="4" />
                 </svg>
               </span>
               <span className="min-w-0 flex-1 text-left">
                 <span className="block text-[15px] font-bold tracking-tight text-chess-text">
-                  Support
+                  Buy me a coffee
                 </span>
                 <span className="mt-0.5 block text-[11px] font-medium text-chess-muted">
-                  Via Ko-fi
+                  Support on Ko-fi · any amount helps
                 </span>
               </span>
               <span
-                className="flex-shrink-0 text-base font-semibold text-chess-accent opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
+                className="flex-shrink-0 text-base font-semibold text-chess-accent opacity-75 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
                 aria-hidden
               >
                 →
@@ -156,7 +204,8 @@ export function HelpModal({
             </a>
 
             <p className="text-[11px] text-chess-muted text-center leading-snug">
-              If you buy something through one of my chess learning recommendations, I earn a small commission that helps cover the cost of running the site.
+              Short on cash? Zero pressure — sharing the site or using our gear
+              recommendations also helps keep the lights on.
             </p>
 
             <a
