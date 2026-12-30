@@ -82,11 +82,8 @@ export function SiteFooter({ hideOnMobile = false }: { hideOnMobile?: boolean } 
             aria-label="Site"
           >
             <NavLink to="/chess-cheat-detection" className={linkClass}>Cheat Detect</NavLink>
-            <NavLink to="/h2h" className={linkClass}>
+            <NavLink to="/predictor" className={linkClass}>
               Predictor
-            </NavLink>
-            <NavLink to="/blog" className={linkClass}>
-              Blog
             </NavLink>
             <button
               type="button"
@@ -96,7 +93,7 @@ export function SiteFooter({ hideOnMobile = false }: { hideOnMobile?: boolean } 
               }}
               className={linkClass}
             >
-              Donate
+              Support
             </button>
           </nav>
 

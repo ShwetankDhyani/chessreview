@@ -1,4 +1,4 @@
-/** Build an H2H deep-link for a username + platform. */
+/** Build a Predictor deep-link for a username + platform. */
 export function h2hLookupPath(
   username: string,
   platform: "chesscom" | "lichess" = "chesscom"
@@ -8,7 +8,7 @@ export function h2hLookupPath(
   if (u) params.set("u", u);
   params.set("p", platform === "lichess" ? "lichess" : "chesscom");
   const q = params.toString();
-  return q ? `/h2h?${q}` : "/h2h";
+  return q ? `/predictor?${q}` : "/predictor";
 }
 
 const LOOKS_LIKE_BOT =

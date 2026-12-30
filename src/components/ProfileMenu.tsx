@@ -424,7 +424,7 @@ export function ProfileMenu({
               </p>
               <Link to="/chess-cheat-detection" onClick={onClose} className="flex rounded-lg px-2.5 py-2 text-[13px] font-semibold text-chess-accent hover:bg-chess-hover">Cheat Detect</Link>
               <Link
-                to="/h2h"
+                to="/predictor"
                 onClick={() => {
                   hapticTap();
                   onClose();

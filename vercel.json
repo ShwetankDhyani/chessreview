@@ -22,13 +22,18 @@
       "permanent": true
     },
     {
+      "source": "/h2h",
+      "destination": "/predictor",
+      "permanent": true
+    },
+    {
       "source": "/prep",
-      "destination": "/h2h",
+      "destination": "/predictor",
       "permanent": true
     },
     {
       "source": "/prep/:path*",
-      "destination": "/h2h",
+      "destination": "/predictor",
       "permanent": true
     }
   ],
@@ -215,17 +220,6 @@
         }
       ],
       "destination": "/learn-crawler.html"
-    },
-    {
-      "source": "/h2h",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*(bot|crawl|spider|facebook|twitter|slack|discord|telegram|linkedin|whatsapp|preview|google|bing|yandex|duckduck|openai|chatgpt|perplexity|claude|anthropic|cohere|applebot|bytespider|amazonbot).*"
-        }
-      ],
-      "destination": "/h2h-crawler.html"
     },
     {
       "source": "/((?!api/).*)",

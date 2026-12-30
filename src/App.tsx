@@ -2200,7 +2200,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
                           blackName: playerNames.black,
                           activeUsername: activeUser?.name ?? null
                         });
-                        if (!opp) return "/h2h";
+                        if (!opp) return "/predictor";
                         const plat =
                           activeUser?.platform === "lichess" ? "lichess" : "chesscom";
                         return h2hLookupPath(opp, plat);
@@ -2528,7 +2528,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
                           blackName: playerNames.black,
                           activeUsername: activeUser?.name ?? null
                         });
-                        if (!opp) return "/h2h";
+                        if (!opp) return "/predictor";
                         const plat =
                           activeUser?.platform === "lichess" ? "lichess" : "chesscom";
                         return h2hLookupPath(opp, plat);

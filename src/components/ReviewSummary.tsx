@@ -505,13 +505,13 @@ export const ReviewSummaryPanel: React.FC<ReviewSummaryProps> = ({
             Rematch coming up?
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-chess-subtext">
-            Scout recent form on H2H before the next game — last 100 results, no engine wait.
+            Compare both profiles on Match Predictor before the next game — odds, form, tilt, and speed fit.
           </p>
           <Link
-            to={h2hHref || "/h2h"}
+            to={h2hHref || "/predictor"}
             className="mt-2.5 inline-flex items-center rounded-lg bg-chess-accent px-3 py-1.5 text-xs font-bold text-chess-bg transition-opacity hover:opacity-90"
           >
-            Open H2H form prep
+            Open Match Predictor
           </Link>
         </div>
       </ReviewSection>
