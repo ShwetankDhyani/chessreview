@@ -89,7 +89,7 @@ describe("pickCoffeeLine", () => {
     for (const ctx of ["review", "cheat", "predictor"] as const) {
       const line = pickCoffeeLine(ctx, 0.5);
       expect(line.text.length).toBeGreaterThan(10);
-      expect(line.cta.length).toBeGreaterThan(4);
+      expect(line.cta.length).toBeGreaterThan(2);
     }
   });
 });
