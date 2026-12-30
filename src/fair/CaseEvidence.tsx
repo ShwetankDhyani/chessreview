@@ -1,3 +1,4 @@
+import { studioPieces } from "../components/StudioPieces";
 import { useState } from "react";
 import { agreement, evidence } from "./evidence";
 import { type Row } from "./scan";
@@ -15,6 +16,14 @@ function windowText(rows: Row[]) {
 }
 
 export function Signals({ data: d }: { data: Data }) {
+  if (!d.score) {
+    return (
+      <p className="case-counts">
+        No games qualified for a rating comparison. You can still replay the
+        checked moves below.
+      </p>
+    );
+  }
   const { paired, peers, clock, rated } = d;
   const sample = paired.length ? paired : d.own;
   const ratings = rated.map((g) => g.first.rating!);
@@ -269,6 +278,9 @@ export function Replay({ row }: { row: Row }) {
       <h3>vs {row.opponent}</h3>
       <Chessboard
         id="fairPosition"
+        customPieces={studioPieces}
+        customDarkSquareStyle={{ backgroundColor: "#57917d" }}
+        customLightSquareStyle={{ backgroundColor: "#e6ecdc" }}
         position={row.fen}
         boardOrientation={row.fen.split(" ")[1] === "w" ? "white" : "black"}
         customArrows={[arrow]}

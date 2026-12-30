@@ -244,7 +244,7 @@ export function evidence(rows: Row[], speed?: string) {
     close: timing(close),
     separated: timing(separated),
     clock: timing(own),
-    score: stats(own)!,
+    score: stats(own),
     playedLike: report.playedLike,
     fastBest,
     speed: resolvedSpeed,

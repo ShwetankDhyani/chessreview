@@ -58,11 +58,13 @@ export function EvalChartPanel({
           className="overflow-hidden transition-[height] duration-300 ease-soft"
           style={{ height: open ? "4.5rem" : "0px" }}
         >
-          <EvalChart
-            moves={moves}
-            currentMoveIndex={currentMoveIndex}
-            onMoveSelect={onMoveSelect}
-          />
+          {open && (
+            <EvalChart
+              moves={moves}
+              currentMoveIndex={currentMoveIndex}
+              onMoveSelect={onMoveSelect}
+            />
+          )}
         </div>
       </div>
     );
@@ -90,11 +92,13 @@ export function EvalChartPanel({
           open ? "h-14" : "h-0"
         }`}
       >
-        <EvalChart
-          moves={moves}
-          currentMoveIndex={currentMoveIndex}
-          onMoveSelect={onMoveSelect}
-        />
+        {open && (
+          <EvalChart
+            moves={moves}
+            currentMoveIndex={currentMoveIndex}
+            onMoveSelect={onMoveSelect}
+          />
+        )}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { StudioIcon } from "./StudioArt";
 import React, { useRef, useState } from "react";
 import { hapticTap, hapticTapStrong, notifyError, notifySuccess } from "../utils/chessSounds";
 import { parseGameText } from "../utils/pgnParse";
@@ -147,7 +148,7 @@ export function PgnPastePanel({
           className="h-11 w-11 flex-shrink-0 rounded-xl border border-chess-border/80 text-chess-muted hover:text-chess-text hover:border-chess-muted transition-colors"
         >
           <span className="text-base leading-none" aria-hidden>
-            ⧉
+            <StudioIcon name="paste" />
           </span>
         </button>
         <button
@@ -160,7 +161,7 @@ export function PgnPastePanel({
           className="h-11 w-11 flex-shrink-0 rounded-xl border border-chess-border/80 text-chess-muted hover:text-chess-text hover:border-chess-muted transition-colors"
         >
           <span className="text-base leading-none" aria-hidden>
-            ↑
+            <StudioIcon name="upload" />
           </span>
         </button>
       </div>

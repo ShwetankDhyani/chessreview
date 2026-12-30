@@ -30,7 +30,8 @@ export function MoveClassificationBadge({
 
   return (
     <div
-      className="absolute pointer-events-none z-[45]"
+      key={`${square}-${classification}`}
+      className="studio-badge absolute pointer-events-none z-[45]"
       style={{
         left: rect.left + rect.size - badge - inset,
         top: rect.top + inset,

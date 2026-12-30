@@ -19,14 +19,14 @@ interface EvalBarProps {
   integratedWidth?: number;
 }
 
-const LIGHT = "#f0eee5";
-const DARK = "#1f1d1b";
+const LIGHT = "#edf4e8";
+const DARK = "#14202a";
 
 /** Faint vertical shading so each side reads as a surface, not a flat block. */
 const LIGHT_FILL =
-  "linear-gradient(180deg, #f8f7f2 0%, #f0eee5 58%, #e3e0d5 100%)";
+  "linear-gradient(180deg, #f8f7f2 0%, #edf4e8 58%, #cfdbcd 100%)";
 const DARK_FILL =
-  "linear-gradient(180deg, #2b2825 0%, #1f1d1b 58%, #161413 100%)";
+  "linear-gradient(180deg, #263340 0%, #14202a 58%, #0d141d 100%)";
 
 const fillFor = (color: string) => (color === LIGHT ? LIGHT_FILL : DARK_FILL);
 
@@ -47,7 +47,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({
   const bottomColor = segments.bottomPlayer === "w" ? LIGHT : DARK;
 
   const h = barHeight ?? (compact ? 280 : undefined);
-  const scoreColor = favorable ? "#81b64c" : "#e84855";
+  const scoreColor = favorable ? "#94ebbc" : "#e84855";
   const splitFromBottom = segments.bottomPct;
 
   return (

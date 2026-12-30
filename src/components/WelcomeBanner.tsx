@@ -1,3 +1,4 @@
+import { Crest } from "./StudioArt";
 interface WelcomeBannerProps {
   onDismiss: () => void;
 }
@@ -6,6 +7,7 @@ interface WelcomeBannerProps {
 export function WelcomeBanner({ onDismiss }: WelcomeBannerProps) {
   return (
     <section className="welcome-note relative overflow-hidden rounded-2xl border border-chess-accent/20 p-4 pr-10">
+      <span className="welcome-crest" aria-hidden="true"><Crest /></span>
       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-chess-accent">
         Free · Unlimited · No ads
       </p>

@@ -12,13 +12,13 @@ import {
 describe("theme utility", () => {
   let docAttrs: Record<string, string> = {};
   let eventListeners: Record<string, Array<(e: unknown) => void>> = {};
-  let themeColorContent = "#312e2b";
+  let themeColorContent = "#202a34";
 
   beforeEach(() => {
     resetSafeStorageForTests();
     docAttrs = {};
     eventListeners = {};
-    themeColorContent = "#312e2b";
+    themeColorContent = "#202a34";
 
     vi.stubGlobal("document", {
       documentElement: {
@@ -88,7 +88,7 @@ describe("theme utility", () => {
   it("restores classic browser theme-color", () => {
     setTheme("liquid-glass");
     setTheme("default");
-    expect(themeColorContent).toBe("#312e2b");
+    expect(themeColorContent).toBe("#202a34");
   });
 
   it("toggleTheme switches between default and liquid-glass", () => {

@@ -1,3 +1,4 @@
+import { MatchArt } from "../components/StudioArt";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SiteChrome } from "../components/SiteChrome";
@@ -169,7 +170,11 @@ export default function MatchPredictor() {
     path: "/predictor",
   });
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    // A remount must be able to restart an interrupted shared matchup.
+    autoRan.current = false;
+  }, []);
 
   async function runPredict(
     uA: string,
@@ -287,6 +292,7 @@ export default function MatchPredictor() {
         </div>
 
         <header className="mp-hero">
+          <MatchArt />
           <small>Free multi-factor chess odds</small>
           <h1>
             Match <i>Predictor</i>
