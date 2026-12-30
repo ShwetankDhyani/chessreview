@@ -12,6 +12,7 @@ import { accountStatus, opponentStatus, statusLabel } from "./status";
 import { comparison } from "./comparison";
 import {
   Strength,
+  VerdictChecklist,
   Comparisons,
   Sequences,
   TechnicalScore,
@@ -204,17 +205,16 @@ function Report({
           ) : (
             <>
               <p>
-                {card.findings[0]?.text
-                  ? card.findings[0].text +
-                    (clock?.repeated && card.findings[0].key === "timing"
-                      ? ". Steady timing alone can reflect habit."
-                      : ".")
-                  : "Across these games, the player’s moves didn’t trigger any of our checks for repeated unusual play."}
+                {(() => {
+                  const primary = card.findings.find((f) => f.weight > 0);
+                  if (primary) return primary.text + ".";
+                  return "Across these games, play looked normal for this rating — no strong or repeated engine signs turned up.";
+                })()}
               </p>
               <p>
                 {review.pairs.length >= 3
                   ? review.peerLine
-                  : "We don’t have enough games against similarly rated opponents for a reliable side-by-side comparison."}
+                  : "Not enough games against similarly rated opponents for a side-by-side comparison."}
               </p>
               <p className="score-note">
                 {n === received
@@ -226,7 +226,7 @@ function Report({
                 .{" "}
                 {card.level === "review"
                   ? "Consider a private report to the platform."
-                  : "These games alone can’t establish cheating."}
+                  : "Public moves alone can never prove or rule out cheating."}
               </p>
             </>
           )}
@@ -239,112 +239,127 @@ function Report({
         <Strength review={review} />
       </div>
       {range && (
-        <details className="fp-signals score-details">
-          <summary>How we reached this conclusion</summary>
-          <p>
-            We checked {summary.decisions} moves in {n} games. The score
-            combines seven checks for unusual moves and timing. A higher score
-            means more checks were triggered or the differences were larger.
-          </p>
-          {card.findings.length > 0 && (
-            <ul className="case-findings">
-              {card.findings.map((f) => (
-                <li key={f.key} data-weight={f.weight}>
-                  {f.text}
-                </li>
-              ))}
-            </ul>
-          )}
-          <TechnicalScore review={review} replay={replayGame} />
-        </details>
+        <VerdictChecklist
+          review={review}
+          speed={source?.speed ?? resolvedSpeed}
+        />
       )}
-      {timing.total > 0 && (
-        <section className="compare sequences">
-          <div className="compare-head">
-            <h3>Was their timing unusually even?</h3>
-            <span>Clock check · outside the score</span>
-          </div>
-          <p>
-            {timing.text}{" "}
-            {clock?.repeated &&
-              !timing.hits.length &&
-              "They were steadier than their opponents, but their own thinking times still varied."}
-          </p>
-          {timing.hits.map(({ first, best, whole }) => (
-            <p key={first.game}>
-              <b>vs {first.opponent}</b> ·{" "}
-              {whole ? "Very steady across the game. " : ""}
-              {best && (
-                <>
-                  On turns {best.start}–{best.end}, at least 12 of 14 moves took{" "}
-                  {best.low === best.high
-                    ? best.low + "s each"
-                    : best.low + "–" + best.high + "s"}
-                  .
-                </>
-              )}
-            </p>
-          ))}
-          <details>
-            <summary>How this clock check works</summary>
+      <details className="details-drawer">
+        <summary>
+          See detailed checks &amp; formulas (Clock check · Precise stretches ·
+          Rating bars · Technical score)
+        </summary>
+        {range && (
+          <details className="fp-signals score-details" open>
+            <summary>How we calculated the {range.score}/100 index</summary>
             <p>
-              We use{" "}
-              <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
-                Lichess’s published timing formulas ↗
-              </a>{" "}
-              on public clocks. We check whole games and stretches of 14 turns,
-              dropping the fastest and slowest turns in each stretch. We show
-              the steadiest qualifying stretch per game. Rounded clocks,
-              familiar positions and playing habits can all produce even timing.
-              This is an independent check. Lichess hasn’t reviewed these games
-              for us.
+              We checked {summary.decisions} moves in {n} games using a
+              complexity-weighted z-score (capped so correlated checks cannot
+              double-count), non-trivial streaks, timing, time-pressure drop,
+              and within-sample shifts.
             </p>
+            {card.findings.length > 0 && (
+              <ul className="case-findings">
+                {card.findings.map((f) => (
+                  <li key={f.key} data-weight={f.weight}>
+                    {f.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <TechnicalScore review={review} replay={replayGame} />
           </details>
-        </section>
-      )}
-      {lowLoss && (
-        <div className="compare sequences">
-          <div className="compare-head">
-            <h3>How often did they give very little away?</h3>
-            <span>Move quality · outside the score</span>
-          </div>
-          <p>{lowLoss.text} Simple positions can make this easier.</p>
-          {lowLoss.games.length > 0 && (
+        )}
+        {timing.total > 0 && (
+          <section className="compare sequences">
+            <div className="compare-head">
+              <h3>Even timing check (technical)</h3>
+              <span>Clock check · outside the score</span>
+            </div>
+            <p>
+              {timing.text}{" "}
+              {clock?.repeated &&
+                !timing.hits.length &&
+                "They were steadier than their opponents, but their own thinking times still varied."}
+            </p>
+            {timing.hits.map(({ first, best, whole }) => (
+              <p key={first.game}>
+                <b>vs {first.opponent}</b> ·{" "}
+                {whole ? "Very steady across the game. " : ""}
+                {best && (
+                  <>
+                    On turns {best.start}–{best.end}, at least 12 of 14 moves
+                    took{" "}
+                    {best.low === best.high
+                      ? best.low + "s each"
+                      : best.low + "–" + best.high + "s"}
+                    .
+                  </>
+                )}
+              </p>
+            ))}
             <details>
-              <summary>Replay these games ({lowLoss.games.length})</summary>
-              {lowLoss.games.map(({ first, average }) => (
-                <div className="seq-short" key={first.game}>
-                  <button type="button" onClick={() => replayGame(first.game)}>
-                    vs {first.opponent} · {(average / 100).toFixed(3)} pawns per
-                    move ↗
-                  </button>
-                </div>
-              ))}
+              <summary>How this clock check works</summary>
+              <p>
+                We use{" "}
+                <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                  Lichess’s published timing formulas ↗
+                </a>{" "}
+                on public clocks, tightened for 1-second rounded exports.
+                Rounded clocks, familiar positions and playing habits can all
+                produce even timing. This is an independent check — Lichess
+                hasn’t reviewed these games.
+              </p>
             </details>
-          )}
-          <p>
-            We use{" "}
-            <a
-              href={sourceUrl.replace(
-                "Statistics.scala",
-                "PlayerAssessment.scala",
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Lichess’s threshold for {resolvedSpeed} ↗
-            </a>{" "}
-            on our selected moves. Lichess evaluates a different set of
-            positions.
-          </p>
-        </div>
-      )}
-      <Sequences review={review} replay={(r) => replay(own.indexOf(r))} />
-      <Comparisons
-        replay={replayGame}
-        review={review}
-        speed={source?.speed ?? resolvedSpeed + " (from PGN)"}
-      />
+          </section>
+        )}
+        {lowLoss && (
+          <div className="compare sequences">
+            <div className="compare-head">
+              <h3>Low pawn-loss games (descriptive)</h3>
+              <span>Move quality · outside the score</span>
+            </div>
+            <p>{lowLoss.text} Simple positions can make this easier.</p>
+            {lowLoss.games.length > 0 && (
+              <details>
+                <summary>Replay these games ({lowLoss.games.length})</summary>
+                {lowLoss.games.map(({ first, average }) => (
+                  <div className="seq-short" key={first.game}>
+                    <button
+                      type="button"
+                      onClick={() => replayGame(first.game)}
+                    >
+                      vs {first.opponent} · {(average / 100).toFixed(3)} pawns
+                      per move ↗
+                    </button>
+                  </div>
+                ))}
+              </details>
+            )}
+            <p>
+              Reference cutoff from{" "}
+              <a
+                href={sourceUrl.replace(
+                  "Statistics.scala",
+                  "PlayerAssessment.scala",
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Lichess’s {resolvedSpeed} threshold ↗
+              </a>{" "}
+              on our selected depth-10 moves (not directly comparable to full
+              Lichess reviews).
+            </p>
+          </div>
+        )}
+        <Sequences review={review} replay={(r) => replay(own.indexOf(r))} />
+        <Comparisons
+          replay={replayGame}
+          review={review}
+          speed={source?.speed ?? resolvedSpeed + " (from PGN)"}
+        />
+      </details>
       {source && (
         <div className="case-account" role="status">
           {lookup || (

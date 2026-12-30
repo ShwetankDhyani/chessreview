@@ -401,6 +401,200 @@
   font: 700 12px var(--mono);
   padding: 5px 9px;
   border-radius: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+/* Clean-to-engine-like 0-100 suspicion spectrum meter */
+.suspicion-meter .meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.suspicion-meter .meter-head strong {
+  font: 700 44px/1 var(--mono);
+  letter-spacing: -0.05em;
+  color: #f3f9f2;
+}
+.suspicion-meter .meter-head span {
+  font: 600 18px var(--mono);
+  color: #9cb6aa;
+  margin-left: 3px;
+}
+.suspicion-meter .meter-head em {
+  font: 700 12px/1 var(--mono);
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 6px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.suspicion-meter em[data-band="clean"] {
+  background: #1d4430;
+  color: #9ef0a2;
+  border: 1px solid #357551;
+}
+.suspicion-meter em[data-band="watch"] {
+  background: #463718;
+  color: #ffd37a;
+  border: 1px solid #8a6725;
+}
+.suspicion-meter em[data-band="flag"] {
+  background: #4d2222;
+  color: #ff9c94;
+  border: 1px solid #914040;
+}
+.meter-track {
+  position: relative;
+  height: 16px;
+  border-radius: 999px;
+  margin: 18px 0 9px;
+  background: linear-gradient(90deg, #43b568 0%, #86d36f 26%, #e7bd4b 52%, #e87a42 76%, #d94c4c 100%);
+  box-shadow: inset 0 1px 3px #00000066;
+}
+.meter-baseline {
+  position: absolute;
+  left: 0;
+  width: 30%;
+  top: -3px;
+  bottom: -3px;
+  border-radius: 999px 0 0 999px;
+  border: 1px dashed #d5f9d877;
+  pointer-events: none;
+}
+.meter-range {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  border-radius: 999px;
+  background: #ffffff28;
+  border: 1.5px solid #ffffffbb;
+  pointer-events: none;
+}
+.meter-pin {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #10201a;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 8px #000000aa;
+}
+.meter-ends {
+  display: flex;
+  justify-content: space-between;
+  font: 11px/1.4 var(--mono);
+  color: #b7ccc1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fp .suspicion-meter .meter-note {
+  margin: 14px 0 0;
+  font-size: 13.5px;
+  color: #e4efe8;
+}
+.fp .suspicion-meter .meter-disclaimer {
+  margin: 8px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--edge);
+  font-size: 12.5px;
+  color: #abc2b7;
+}
+/* 4-card plain-English verdict checklist */
+.plain-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.plain-card {
+  background: #121e1b;
+  border: 1px solid #2e463b;
+  border-radius: 8px;
+  padding: 14px 15px;
+  min-width: 0;
+}
+.plain-card[data-status="watch"] {
+  border-color: #7c6026;
+}
+.plain-card[data-status="flag"] {
+  border-color: #843d3d;
+}
+.plain-card > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.plain-card b {
+  font-size: 13.5px;
+  color: #edf7ee;
+}
+.plain-card span {
+  font: 700 10.5px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.plain-card span[data-status="clean"] {
+  background: #1b3d2b;
+  color: #96e99c;
+}
+.plain-card span[data-status="watch"] {
+  background: #463517;
+  color: #ffd075;
+}
+.plain-card span[data-status="flag"] {
+  background: #4c2323;
+  color: #ff9c94;
+}
+.fp .plain-card p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #b9cec3;
+}
+.fp .details-drawer {
+  margin: 0 0 16px;
+}
+.fp .details-drawer > summary {
+  cursor: pointer;
+  padding: 13px 16px;
+  border-radius: 8px;
+  background: #121e1b;
+  border: 1px solid #354e43;
+  color: var(--mint);
+  font-weight: 700;
+  font-size: 14px;
+}
+.fp .details-drawer[open] > summary {
+  margin-bottom: 14px;
+}
+.compare-grid .delta-watch {
+  color: #ffd075;
+}
+.compare-grid .delta-ok {
+  color: #b7cfc3;
+}
+.comparison-line i.bar-watch {
+  background: #f0b651;
+}
+@media (max-width: 960px) {
+  .plain-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .plain-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .fp .import-pause {
   margin: 14px 0 0;

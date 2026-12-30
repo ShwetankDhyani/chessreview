@@ -120,9 +120,9 @@ export function comparison(data: Data) {
     ? card.headline
     : (report.tier === "thin" ? "Early read · " : "") +
       {
-        none: "Little evidence of engine help",
-        mixed: "Mixed evidence of engine help",
-        review: "Unusual play worth reviewing",
+        none: "Looks clean",
+        mixed: "Unclear — worth watching",
+        review: "Strong engine-like pattern",
       }[card.level];
   const gameShare = range
     ? `${report.percent}% of games stood out (${report.flagged} of ${report.n}). This measures how often the player beat their rating estimate. It cannot tell us the odds of cheating.`
