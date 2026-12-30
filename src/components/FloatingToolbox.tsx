@@ -14,6 +14,24 @@ function readInitialMinimized(): boolean {
   return typeof window !== "undefined" ? window.innerWidth < 1024 : false;
 }
 
+function ReviewIcon() {
+  return (
+    <svg
+      className="cr-toolbox-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
 function ShieldIcon() {
   return (
     <svg
@@ -32,7 +50,7 @@ function ShieldIcon() {
   );
 }
 
-function BoltScaleIcon() {
+function PredictorIcon() {
   return (
     <svg
       className="cr-toolbox-icon"
@@ -71,9 +89,33 @@ function GridIcon() {
   );
 }
 
+function ChevronIcon({ up }: { up: boolean }) {
+  return (
+    <svg
+      className="cr-toolbox-chevron"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {up ? <path d="m18 15-6-6-6 6" /> : <path d="m6 9 6 6 6-6" />}
+    </svg>
+  );
+}
+
+const ITEMS = [
+  { to: "/", label: "Review", Icon: ReviewIcon },
+  { to: "/chess-cheat-detection", label: "Cheat Detect", Icon: ShieldIcon },
+  { to: "/predictor", label: "Predictor", Icon: PredictorIcon },
+] as const;
+
 /**
- * Compact, minimizable floating toolbox anchored bottom-left (opposite
- * CoffeeClippy on bottom-right) for one-tap access to Cheat Detect & Predictor.
+ * Consistent vertical floating toolbox anchored bottom-left (opposite
+ * CoffeeClippy on bottom-right). Always shows the same 3 options in the same
+ * order, with an equally obvious Tools / Collapse toggle in the exact same spot.
  */
 export function FloatingToolbox() {
   const { pathname } = useLocation();
@@ -89,68 +131,47 @@ export function FloatingToolbox() {
     });
   };
 
-  const onCheat = normalized === "/chess-cheat-detection";
-  const onPredictor = normalized === "/predictor";
-  const onReview = normalized === "/";
-
-  if (minimized) {
-    return (
-      <nav className="cr-toolbox" aria-label="Quick tools">
-        <button
-          type="button"
-          className="cr-toolbox-toggle"
-          onClick={toggle}
-          aria-expanded={false}
-          aria-label="Open quick tools"
-          title="Open Cheat Detect & Predictor"
-        >
-          <GridIcon />
-          <span>Tools</span>
-        </button>
-      </nav>
-    );
-  }
-
   return (
-    <nav className="cr-toolbox" aria-label="Quick tools">
-      {!onReview && (
-        <Link
-          to="/"
-          onClick={() => hapticTap()}
-          className="cr-toolbox-link"
-          title="Back to Game Review"
-        >
-          <span>Review</span>
-        </Link>
+    <nav
+      className={`cr-toolbox${minimized ? " is-minimized" : ""}`}
+      aria-label="Quick tools"
+    >
+      {!minimized && (
+        <>
+          <div className="cr-toolbox-list">
+            {ITEMS.map(({ to, label, Icon }) => {
+              const active = normalized === to;
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  onClick={() => hapticTap()}
+                  className={`cr-toolbox-link${active ? " is-active" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                </Link>
+              );
+            })}
+          </div>
+          <span className="cr-toolbox-divider" aria-hidden="true" />
+        </>
       )}
-      <Link
-        to="/chess-cheat-detection"
-        onClick={() => hapticTap()}
-        className={`cr-toolbox-link${onCheat ? " is-active" : ""}`}
-        aria-current={onCheat ? "page" : undefined}
-      >
-        <ShieldIcon />
-        <span>Cheat Detect</span>
-      </Link>
-      <Link
-        to="/predictor"
-        onClick={() => hapticTap()}
-        className={`cr-toolbox-link${onPredictor ? " is-active" : ""}`}
-        aria-current={onPredictor ? "page" : undefined}
-      >
-        <BoltScaleIcon />
-        <span>Predictor</span>
-      </Link>
-      <span className="cr-toolbox-divider" aria-hidden="true" />
+
       <button
         type="button"
-        className="cr-toolbox-toggle is-compact"
+        className="cr-toolbox-toggle"
         onClick={toggle}
-        aria-expanded={true}
-        aria-label="Minimize quick tools"
-        title="Minimize toolbox"
+        aria-expanded={!minimized}
+        aria-label={minimized ? "Expand quick tools" : "Collapse quick tools"}
+        title={minimized ? "Open quick tools" : "Collapse quick tools"}
       >
-        <span aria-hidden="true">−</span>
+        <span className="cr-toolbox-toggle-left">
+          <GridIcon />
+          <span>{minimized ? "Tools" : "Collapse"}</span>
+        </span>
+        <ChevronIcon up={minimized} />
       </button>
     </nav>
   );
