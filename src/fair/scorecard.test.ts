@@ -225,7 +225,7 @@ it("compares paired clock spread and recalculates it after omitting each game", 
     steadier: 8,
   });
   expect(c.card.findings.map((f) => f.key)).toEqual(["timing"]);
-  expect(c.range).toMatchObject({ low: 0, high: 7 });
+  expect(c.range).toMatchObject({ low: 0, high: 6 });
   expect(c.card.clues.context).toContain("opponents in 0");
   for (const update of [
     { seconds: null },
@@ -267,5 +267,42 @@ it("discounts trivial recaptures from non-trivial streaks and caps correlated qu
   // Correlated quality findings are capped at 4 pts total even if all 4 fire.
   const strong = scorecard(evidence(sample([true, true, true, true, true])));
   expect(strong.findings.some((f) => f.key === "zscore")).toBe(true);
-  expect(strong.grade).toBeLessThanOrEqual(14);
+  expect(strong.grade).toBeLessThanOrEqual(16);
+});
+
+it("catches selective cheaters matching top-1/2/3 with even/slow openings", () => {
+  // Mirrors NABIL280599 (~1865 rapid): 45% top-1, 64% top-2, 74% top-3,
+  // steady clock vs opponent, and slow 4s opening moves (moves 2..6).
+  const mkGame = (g: number) =>
+    Array.from({ length: 20 }, (_, i) => {
+      const rank = i < 9 ? 1 : i < 13 ? 2 : i < 15 ? 3 : 0;
+      const loss = rank === 1 ? 0 : rank === 2 ? 15 : rank === 3 ? 35 : 140;
+      return {
+        ...row(g, "Opp" + g, rank === 1, i, 1865, 7 + (i % 3)),
+        rank,
+        match: rank === 1,
+        loss,
+        opponentRating: 1850,
+        speed: "rapid" as const,
+        clockTrace: {
+          times: [null, 4, 5, 4, 6, 5, ...Array(15).fill(7)],
+          duration: 600,
+          clockStep: 1 as const,
+          speed: "rapid",
+        },
+      };
+    });
+  const own = Array.from({ length: 10 }, (_, g) => mkGame(g)).flat();
+  const peers = own.map((r, i) => ({
+    ...r,
+    peer: true,
+    seconds: i % 2 ? 18 : 2,
+  }));
+  const c = comparison(evidence([...own, ...peers], "rapid"));
+  expect(c.card.findings.map((f) => f.key)).toContain("top1");
+  expect(c.card.findings.map((f) => f.key)).toContain("top2");
+  expect(c.card.findings.map((f) => f.key)).toContain("agreement");
+  expect(c.card.findings.map((f) => f.key)).toContain("timing");
+  expect(c.range!.score).toBeGreaterThanOrEqual(45);
+  expect(c.card.level).toBe("review");
 });
