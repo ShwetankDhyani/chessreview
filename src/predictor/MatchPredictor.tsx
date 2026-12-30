@@ -164,7 +164,7 @@ export default function MatchPredictor() {
     title: "Chess Match Predictor — Win / Draw / Loss Odds | ChessReview",
     description:
       "Compare two Chess.com or Lichess profiles across Elo, recent form, tilt, time trouble, speed fit, color splits, and direct head-to-head to predict Win / Draw / Loss odds. Free, no sign-up.",
-    path: "/h2h",
+    path: "/predictor",
   });
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -248,7 +248,7 @@ export default function MatchPredictor() {
       `Win: ${pair.a.displayName} ${prediction.aWin.toFixed(1)}% · Draw ${prediction.draw.toFixed(1)}% · ${pair.b.displayName} ${prediction.bWin.toFixed(1)}%`,
       `10-game match projection: ${prediction.predicted10.a.toFixed(1)} – ${prediction.predicted10.b.toFixed(1)} (${prediction.confidence} confidence)`,
       prediction.verdictTitle,
-      "https://www.chessreview.org/h2h",
+      "https://www.chessreview.org/predictor",
     ].join("\n");
     try {
       await navigator.clipboard.writeText(text);

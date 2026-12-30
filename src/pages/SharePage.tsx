@@ -262,10 +262,10 @@ export default function SharePage() {
         <div className="flex-1 min-w-0" />
         <div className="flex flex-shrink-0 items-center gap-2">
           <Link
-            to="/h2h"
+            to="/predictor"
             className="text-xs px-3 py-1.5 rounded-lg border border-chess-accent/40 text-chess-accent hover:bg-chess-accent/10 transition-colors font-semibold"
           >
-            H2H
+            Predictor
           </Link>
           <Link
             to="/"

@@ -58,15 +58,15 @@ function Root() {
               <Route path="/cheat-detect" element={<Navigate to="/chess-cheat-detection" replace/>}/>
               <Route path="/chess-cheat-detection" element={<React.Suspense fallback={<p className="p-8">Loading Cheat Detect…</p>}><FairPlay /></React.Suspense>} />
               <Route
-                path="/h2h"
+                path="/predictor"
                 element={
                   <React.Suspense fallback={<p className="p-8">Loading Predictor…</p>}>
                     <MatchPredictor />
                   </React.Suspense>
                 }
               />
-              <Route path="/predict" element={<Navigate to="/h2h" replace />} />
-              <Route path="/predictor" element={<Navigate to="/h2h" replace />} />
+              <Route path="/h2h" element={<Navigate to="/predictor" replace />} />
+              <Route path="/predict" element={<Navigate to="/predictor" replace />} />
               <Route path="/prep" element={<PrepPage />} />
               <Route path="/blog" element={<BlogPage />} />
               <Route path="/blog/:slug" element={<BlogPostPage />} />

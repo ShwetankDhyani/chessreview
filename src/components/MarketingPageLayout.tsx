@@ -58,14 +58,14 @@ export function MarketingPageLayout({
               Review a game — or scout the rematch
             </p>
             <p className="mt-1 text-sm leading-relaxed text-chess-muted">
-              Free Stockfish review after the game. H2H form prep before the next one.
+              Free Stockfish review after the game. Match Predictor before the next one.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link to="/" className="cr-btn-primary">
                 Start a free game review
               </Link>
-              <Link to="/h2h" className="cr-btn-secondary">
-                Open H2H
+              <Link to="/predictor" className="cr-btn-secondary">
+                Open Predictor
               </Link>
             </div>
           </section>
