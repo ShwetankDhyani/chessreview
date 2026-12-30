@@ -30,7 +30,7 @@ export function usePredictedAnalysisProgress(
   const predictedMsRef = useRef(
     predictReviewDurationMs(plies, depth, timingModel)
   );
-  const prevStateRef = useRef<AnalysisState>(state);
+  const previousStart = useRef<number | null>(null);
 
   useEffect(() => {
     predictedMsRef.current = predictReviewDurationMs(
@@ -41,7 +41,7 @@ export function usePredictedAnalysisProgress(
   }, [plies, depth, timingModel]);
 
   useEffect(() => {
-    if (state === "analyzing" && prevStateRef.current !== "analyzing") {
+    if (state === "analyzing" && previousStart.current !== startedAt) {
       predictedMsRef.current = predictReviewDurationMs(
         plies,
         depth,
@@ -53,7 +53,7 @@ export function usePredictedAnalysisProgress(
         remainingMs: predictedMsRef.current,
       });
     }
-    prevStateRef.current = state;
+    previousStart.current = startedAt;
 
     if (state === "idle" || state === "loading") {
       displayRef.current = 0;
@@ -79,11 +79,11 @@ export function usePredictedAnalysisProgress(
         rawPercent,
         prevDisplay: displayRef.current,
       });
-      predictedMsRef.current = step.predictedMs;
+
       displayRef.current = step.display;
       setResult({
         percent: step.display,
-        remainingMs: Math.max(0, step.predictedMs - elapsedMs),
+        remainingMs: rawPercent >= 90 ? 0 : Math.max(0, step.predictedMs - elapsedMs),
       });
     };
 

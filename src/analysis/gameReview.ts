@@ -153,7 +153,8 @@ async function buildAnalysisCache(
   const unique = [...new Set(fens)];
   const batch = await buildBatchPositionCache(unique, depth, (done, total) => {
     onProgress?.(Math.round((done / Math.max(total, 1)) * 88), 100);
-  });
+  }, signal ?? undefined);
+  signal?.throwIfAborted();
   if (batchCacheIsUsable(batch, unique)) {
     onProgress?.(90, 100);
     return { cache: batch, engineTag: "v3.2-wdl-full-depth" };
@@ -161,7 +162,7 @@ async function buildAnalysisCache(
 
   // Native incomplete: fill ONLY missing FENs (never re-run the whole game in WASM).
   const wasmDepth = Math.max(WASM_FALLBACK_MIN_DEPTH, depth);
-  const batchHadPositions = batch.size > 0;
+  const nativeCount = batch.size;
   await fillMissingWithWasm(
     batch,
     unique,
@@ -172,11 +173,8 @@ async function buildAnalysisCache(
       signal,
       budgetMs: wasmFillBudgetMs,
       onProgress: (done, total) => {
-        if (batchHadPositions) {
-          onProgress?.(88 + Math.round((done / Math.max(total, 1)) * 2), 100);
-        } else {
-          onProgress?.(Math.round((done / Math.max(total, 1)) * 88), 100);
-        }
+        const fraction = (nativeCount + done) / Math.max(1, nativeCount + total);
+        onProgress?.(Math.round(fraction * 88), 100);
       },
     }
   );
@@ -251,13 +249,19 @@ export async function analyzeGameReview(
     options.wasmFillBudgetMs ?? DEFAULT_WASM_FILL_BUDGET_MS
   );
 
+  options.signal?.throwIfAborted();
   const extraBestFens = isNativeEngineActive()
     ? collectExtraBestFens(fens, history, analysisCache)
     : [];
   if (extraBestFens.length > 0) {
+    // Best replies are supplementary. The original evaluation already
+    // supplies eBefore if the follow-up position is unavailable.
+    const deadline = AbortSignal.timeout(12_000);
+    const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
     const extra = await buildBatchPositionCache(extraBestFens, depth, (d, t) => {
       options.onProgress?.(90 + Math.round((d / Math.max(t, 1)) * 6), 100);
-    });
+    }, signal);
+    options.signal?.throwIfAborted();
     for (const [fen, a] of extra) analysisCache.set(fen, a);
   } else {
     options.onProgress?.(96, 100);
@@ -470,8 +474,6 @@ export async function analyzeGameReview(
     }
   }
 
-  options.onProgress?.(100, 100);
-
   const run: ReviewRun = {
     runId,
     engineVersion: `stockfish-${engineTag}`,
@@ -484,10 +486,12 @@ export async function analyzeGameReview(
     pgnHash: hashText(pgn),
   };
 
+  const summary = buildSummary(moves, engineTag);
+  options.onProgress?.(100, 100);
   return {
     run,
     moves,
-    summary: buildSummary(moves, engineTag),
+    summary,
   };
 }
 

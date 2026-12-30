@@ -1738,7 +1738,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
 
   const analyzingReplayPly =
     replayFrames.length > 0
-      ? progressToReplayPly(progressPercent, 100, replayFrames.length)
+      ? progressToReplayPly(progressPercent, 88, replayFrames.length)
       : -1;
   const analyzingMoveSan =
     analyzingReplayPly >= 0 ? replayFrames[analyzingReplayPly]?.san : undefined;
@@ -1814,7 +1814,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
     active: isAnalyzing,
     replayFrames,
     progressDone: progressPercent,
-    progressTotal: 100,
+    progressTotal: 88,
     setBoardToFen,
     clearBoardTimers,
     setMoveAnim,
