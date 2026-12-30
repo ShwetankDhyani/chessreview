@@ -37,7 +37,7 @@ export function scorecard(d: Data): Scorecard {
           "% — " +
           accuracyDelta +
           " points above the " +
-          bar.accuracy +
+          bar.accuracy.toFixed(1) +
           "% bar for a " +
           report.rating +
           "-rated " +
@@ -52,9 +52,9 @@ export function scorecard(d: Data): Scorecard {
         text:
           "Played one of Stockfish's top three moves in " +
           top3 +
-          "% of decisions; around " +
-          bar.top3 +
-          "% is normal at this rating (+" +
+          "% of decisions, against an estimated " +
+          bar.top3.toFixed(1) +
+          "% at this rating (+" +
           agreeDelta +
           ")",
       });
@@ -67,7 +67,7 @@ export function scorecard(d: Data): Scorecard {
           "Only " +
           mistakes +
           "% of moves gave up a pawn or more, against roughly " +
-          bar.mistakes +
+          bar.mistakes.toFixed(1) +
           "% at this rating",
       });
     // Steady play is only remarkable when the level itself is high.
@@ -118,16 +118,15 @@ export function scorecard(d: Data): Scorecard {
         " games cleared the rating bar on their own",
     });
   const grade = findings.reduce((sum, f) => sum + f.weight, 0);
-  const headline =
-    !findings.length
-      ? "Nothing stood out"
-      : grade <= 2
-        ? "Weak signals only"
-        : grade <= 4
-          ? "Some signals line up"
-          : grade <= 7
-            ? "A strong, repeated pattern"
-            : "Nearly every signal fired";
+  const headline = !findings.length
+    ? "Nothing stood out"
+    : grade <= 2
+      ? "Weak signals only"
+      : grade <= 4
+        ? "Some signals line up"
+        : grade <= 7
+          ? "A strong, repeated pattern"
+          : "Several strong signals";
   const level = !findings.length
     ? "none"
     : grade <= 2
@@ -140,25 +139,31 @@ export function scorecard(d: Data): Scorecard {
   let closest = "";
   if (bar && report.measured != null && report.rating != null) {
     const parts = [
-      "accuracy " + report.measured + "% vs " + bar.accuracy + "% expected",
-      "top-3 agreement " + top3 + "% vs " + bar.top3 + "%",
-      mistakes + "% of moves lost a pawn or more vs " + bar.mistakes + "%",
+      "accuracy " +
+        report.measured +
+        "% vs " +
+        bar.accuracy.toFixed(1) +
+        "% expected",
+      "top-3 agreement " + top3 + "% vs " + bar.top3.toFixed(1) + "%",
+      mistakes +
+        "% of moves lost a pawn or more vs " +
+        bar.mistakes.toFixed(1) +
+        "%",
     ];
     closest = " The measured play: " + parts.join(", ") + ".";
   }
-  const verdict =
-    !findings.length
-      ? "The checked moves sit at or below the bar for this rating." + closest
-      : grade <= 2
-        ? findings[0].text +
-          ". That can happen in honest play — it is not a pattern on its own."
-        : grade <= 4
-          ? "What stood out: " +
-            findings.map((f) => f.text).join("; ") +
-            ". Good preparation or a favourable run of positions can also explain it."
-          : grade <= 7
-            ? "The play cleared its rating bar on several measures at once, across games. Only the platform can confirm what happened off the board."
-            : "Every measure we check — accuracy, agreement, mistakes and consistency — stood out together, repeatedly. Only the platform can confirm what happened off the board.";
+  const verdict = !findings.length
+    ? "No measure crossed our review thresholds." + closest
+    : grade <= 2
+      ? findings[0].text +
+        ". That can happen in honest play — it is not a pattern on its own."
+      : grade <= 4
+        ? "What stood out: " +
+          findings.map((f) => f.text).join("; ") +
+          ". Good preparation or a favourable run of positions can also explain it."
+        : grade <= 7
+          ? "The play cleared its rating bar on several measures at once, across games. Only the platform can confirm what happened off the board."
+          : "Several measures crossed our review thresholds. Only the platform can confirm what happened off the board.";
   // A thin sample still gets a read, labeled as one. A glimpse — one or two
   // qualifying games — gets the numbers with the weight stated plainly:
   // an anecdote, not a pattern.
@@ -187,7 +192,10 @@ export function scorecard(d: Data): Scorecard {
       : thin
         ? "First read: " + headline
         : headline,
-    verdict: (glimpse ? glimpseNote : thinNote) + verdict,
+    verdict: glimpse
+      ? glimpseNote +
+        (findings.length ? "See the individual observations below." : closest)
+      : thinNote + verdict,
     findings,
     closest,
   };

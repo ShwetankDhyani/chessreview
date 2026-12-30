@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { opponentStatus, playerProfile } from "./status";
+import {
+  statusLabel,
+  accountStatus,
+  opponentStatus,
+  playerProfile,
+} from "./status";
 
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
@@ -45,9 +50,11 @@ it("classifies lichess and chess.com account states and caches them", async () =
   });
   // Cached lichess answers do not hit the network again.
   await opponentStatus("Lichess", ["fine"]);
-  expect(fetcher.mock.calls.filter(([u]) => String(u).includes("lichess"))).toHaveLength(3);
+  expect(
+    fetcher.mock.calls.filter(([u]) => String(u).includes("lichess")),
+  ).toHaveLength(3);
 });
-it("treats an unresolvable profile as closed and reports lookup failures", async () => {
+it("keeps missing profiles unclassified and reports lookup failures", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -56,7 +63,8 @@ it("treats an unresolvable profile as closed and reports lookup failures", async
     }),
   );
   const result = await opponentStatus("Lichess", ["vanished"]);
-  expect(result.statuses).toEqual({ vanished: "closed" });
+  expect(result.statuses).toEqual({});
+  expect(result.failed).toEqual(["vanished"]);
   const blocked = await opponentStatus("Chess.com", ["someone"]);
   expect(blocked.statuses).toEqual({});
   expect(blocked.failed).toEqual(["someone"]);
@@ -99,7 +107,7 @@ it("normalizes the live profile fields for both platforms", async () => {
     joined: 5000,
     games: 7,
     title: "LM",
-    status: "Closed by the platform for fair play violations",
+    status: "Lichess marked a terms violation",
   });
   expect(await playerProfile("Chess.com", "a")).toEqual({
     joined: 5000,
@@ -107,4 +115,33 @@ it("normalizes the live profile fields for both platforms", async () => {
     title: "GM",
     status: null,
   });
+});
+
+it("keeps identical handles separate and never labels an active account closed", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) =>
+      response(
+        String(url).includes("lichess")
+          ? { tosViolation: true }
+          : { status: "basic" },
+      ),
+    ),
+  );
+  expect(await accountStatus("Chess.com", "shared")).toBe("ok");
+  expect(statusLabel("Chess.com", "ok")).not.toMatch(/is closed|closed this/);
+  expect(await accountStatus("Lichess", "shared")).toBe("fair_play");
+  expect(statusLabel("Lichess", "fair_play")).not.toContain("closed");
+});
+it("retries blocked lookups through the platform proxy without treating missing profiles as closures", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) =>
+      String(url).startsWith("/")
+        ? response({ blocked: "fair_play" })
+        : response({}, String(url).endsWith("missing") ? 404 : 403),
+    ),
+  );
+  expect(await accountStatus("Chess.com", "blocked")).toBe("fair_play");
+  expect(await accountStatus("Chess.com", "missing")).toBeNull();
 });

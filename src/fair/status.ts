@@ -10,17 +10,11 @@ const cache = new Map<string, { status: BanStatus; expires: number }>();
 
 function remember(name: string, status: BanStatus) {
   cache.set(name, { status, expires: Date.now() + CACHE_MS });
-  if (cache.size > 200)
-    cache.delete(cache.keys().next().value as string);
+  if (cache.size > 200) cache.delete(cache.keys().next().value as string);
 }
 
-// Chess.com reports status strings like "basic", "premium" or
-// "closed:fair_play_violations"; Lichess sets tosViolation for engine marks
-// and disabled for closed accounts. A profile that no longer resolves was
-// closed or removed by the platform.
-function classify(platform: string, r: Response, d: Record<string, unknown>) {
-  // A profile that no longer resolves was closed or removed by the platform.
-  if (r.status === 404) return "closed" as BanStatus;
+// Missing profiles cannot establish closure.
+function classify(platform: string, d: Record<string, unknown>) {
   if (platform === "Lichess")
     return d.tosViolation
       ? ("fair_play" as BanStatus)
@@ -43,14 +37,12 @@ export async function opponentStatus(
   const statuses: Record<string, BanStatus> = {};
   const failed: string[] = [];
   const now = Date.now();
-  const list = [
-    ...new Set(names.map((n) => n.toLowerCase())),
-  ]
+  const list = [...new Set(names.map((n) => n.toLowerCase()))]
     .filter((n) => /^[-a-z0-9_]{2,30}$/.test(n))
     .slice(0, 40);
   const pending: string[] = [];
   for (const name of list) {
-    const hit = cache.get(name);
+    const hit = cache.get(platform + ":" + name);
     if (hit && hit.expires > now) statuses[name] = hit.status;
     else pending.push(name);
   }
@@ -64,11 +56,11 @@ export async function opponentStatus(
             : "https://api.chess.com/pub/player/") + name;
         try {
           const r = await fetch(url, { signal });
-          // A missing profile is itself an answer: the account is gone.
-          const d = r.status === 404 ? {} : await r.json();
-          const status = r.ok || r.status === 404 ? classify(platform, r, d) : null;
+          if (!r.ok) throw Error("unavailable");
+          const d = await r.json();
+          const status = classify(platform, d);
           if (!status) throw Error("unavailable");
-          remember(name, status);
+          remember(platform + ":" + name, status);
           statuses[name] = status;
         } catch {
           if (!signal?.aborted) failed.push(name);
@@ -85,7 +77,7 @@ export async function accountStatus(
   name: string,
   signal?: AbortSignal,
 ): Promise<BanStatus | null> {
-  const key = "__player__" + name.toLowerCase();
+  const key = platform + ":" + name.toLowerCase();
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return hit.status;
   const url =
@@ -94,14 +86,46 @@ export async function accountStatus(
       : "https://api.chess.com/pub/player/") + name.toLowerCase();
   try {
     const r = await fetch(url, { signal });
-    if (r.status === 404) return "closed";
+    if (r.status === 404) return null;
     if (!r.ok) throw Error("unavailable");
-    const status = classify(platform, r, await r.json());
+    const status = classify(platform, await r.json());
     remember(key, status);
     return status;
   } catch {
-    return null;
+    if (signal?.aborted) return null;
+    try {
+      const params = new URLSearchParams({
+        view: "opponents",
+        platform,
+        names: name.toLowerCase(),
+      });
+      const fallback = await fetch("/api/game-import?" + params, { signal });
+      if (!fallback.ok) return null;
+      const value = (await fallback.json())[name.toLowerCase()];
+      if (value !== "fair_play" && value !== "closed" && value !== "ok")
+        return null;
+      remember(key, value);
+      return value;
+    } catch {
+      return null;
+    }
   }
+}
+
+export function statusLabel(platform: string, status: string | null) {
+  if (status === "fair_play")
+    return platform === "Lichess"
+      ? "Lichess marked a terms violation"
+      : "Chess.com closed this account for fair-play violations";
+  if (status === "closed")
+    return (
+      platform + " reports a closed account. No fair-play reason was confirmed."
+    );
+  if (status === "ok")
+    return platform + " returned no public closure or violation flag.";
+  return status === "unavailable"
+    ? "Account status unavailable"
+    : "Checking account status…";
 }
 
 // The player's own profile, for the account panel.
@@ -122,7 +146,7 @@ export async function playerProfile(
     const r = await fetch(url);
     if (!r.ok) throw Error();
     const u = await r.json();
-    const status = classify(platform, r, u);
+    const status = classify(platform, u);
     return {
       joined:
         platform === "Lichess"
@@ -137,7 +161,7 @@ export async function playerProfile(
       title: u.title || null,
       status:
         status === "fair_play"
-          ? "Closed by the platform for fair play violations"
+          ? statusLabel(platform, status)
           : status === "closed"
             ? "Account closed"
             : null,

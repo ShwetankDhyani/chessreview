@@ -58,7 +58,7 @@ it("grades weak single signals differently from strong combined ones", () => {
   expect(weak.findings.length).toBeLessThan(strong.findings.length);
   expect(weak.grade).toBeLessThan(strong.grade);
   expect(weak.headline).not.toBe(strong.headline);
-  expect(strong.headline).toBe("Nearly every signal fired");
+  expect(strong.headline).toBe("Several strong signals");
   expect(strong.level).toBe("review");
   expect(strong.findings.map((f) => f.key)).toContain("accuracy");
   expect(strong.findings.map((f) => f.key)).toContain("agreement");

@@ -7,7 +7,7 @@ import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, type Row } from "./scan";
-import { accountStatus, opponentStatus } from "./status";
+import { accountStatus, opponentStatus, statusLabel } from "./status";
 import { scorecard } from "./scorecard";
 import "./fair.css";
 import Detective from "./Detective";
@@ -68,6 +68,8 @@ function Report({
     });
   };
   const limited = summary.tier === "limited";
+  const playerStatus = source ? statusLabel(source.platform, playerBan) : "";
+  const flaggedAccount = playerBan === "closed" || playerBan === "fair_play";
   const fairPlay = Object.entries(bans).filter(
     ([, status]) => status === "fair_play",
   );
@@ -92,32 +94,30 @@ function Report({
         <div className="case-links">
           <CopySummary
             title={title}
+            playerStatus={playerStatus}
             heading={heading}
             data={data}
             bans={bans}
-            card={card}
+            card={limited ? undefined : card}
           />
           <button type="button" onClick={onReset}>
             ← New check
           </button>
         </div>{" "}
       </div>
-      {playerBan && (
-        <div className="case-bans case-player-ban">
-          {playerBan === "fair_play" ? (
-            <>
-              <b>
-                ⚑ {source?.platform || "The platform"} closed this player’s
-                account for fair-play violations
-              </b>
-              <span>
-                The platform’s own investigation led to that closure. It
-                doesn’t tell us which games or time controls were affected, so
-                judge each game on its own evidence below.
-              </span>
-            </>
-          ) : (
-            <b>⚑ This player’s account is closed on the platform</b>
+      {source && (
+        <div
+          role="status"
+          className={
+            flaggedAccount ? "case-bans case-player-ban" : "case-account"
+          }
+        >
+          <b>{playerStatus}</b>
+          {flaggedAccount && (
+            <span>
+              The platform’s record doesn’t identify which games were affected.
+              The move comparison below is independent.
+            </span>
           )}
         </div>
       )}
@@ -154,10 +154,9 @@ function Report({
           {summary.playedLike != null && summary.rating != null && (
             <p className="fp-playedlike">
               These games carry a rating around <b>{summary.rating}</b>. The
-              checked moves played like a{" "}
-              <b>~{summary.playedLike}-rated</b> player. A wide, repeated gap
-              above their own level is what stands out — not high accuracy by
-              itself.
+              checked moves played like a <b>~{summary.playedLike}-rated</b>{" "}
+              player. A wide, repeated gap above their own level is what stands
+              out — not high accuracy by itself.
             </p>
           )}
           <p>
@@ -203,19 +202,19 @@ function Report({
               <b>
                 ⚑ {fairPlay.length} opponent
                 {fairPlay.length === 1 ? "" : "s"} in these games had their
-                account closed for fair-play violations
+                {source?.platform === "Lichess"
+                  ? "account marked for a terms violation"
+                  : "account closed for fair-play violations"}
               </b>
               <span>{fairPlay.map(([name]) => name).join(", ")}</span>
               <span>
-                The platform’s own investigation led to those closures. It
-                doesn’t tell us which games were affected.
+                The platform does not identify which games were affected.
               </span>
             </>
           ) : (
             <b>
               {closed.length} opponent
-              {closed.length === 1 ? "’s account is" : "s’ accounts are"}{" "}
-              closed
+              {closed.length === 1 ? "’s account is" : "s’ accounts are"} closed
             </b>
           )}
           {closed.length > 0 && (
@@ -231,7 +230,7 @@ function Report({
       <div className="fp-caution">
         {limited
           ? "The percentage shows how often the player chose the same move as Stockfish."
-          : "The percentage counts games that clearly cleared the player’s own rating bar."}{" "}
+          : "The percentage counts games above our estimated rating benchmark."}{" "}
         It can’t tell you the chance they cheated.
       </div>
       <Console rows={own} open={replay} />
@@ -248,9 +247,9 @@ function Report({
         <p className="case-counts">
           We found moves to check in {ids.length} of {received}{" "}
           {received === 1 ? "game" : "games"}. {n} games with{" "}
-          {summary.decisions} moves in total carried enough decisions to
-          measure against the rating bar. We leave out duplicates and games
-          without usable positions.
+          {summary.decisions} moves in total carried enough decisions to measure
+          against the rating bar. We leave out duplicates and games without
+          usable positions.
         </p>
         <Signals data={data} />
         {run && (
@@ -457,6 +456,7 @@ export default function FairPlay() {
   async function run(sample = false, limit = count) {
     setCanExpand(false);
     const a = new AbortController();
+    ref.current?.abort();
     ref.current = a;
     const user = sample ? "Morphy" : name.trim();
     setTrace([]);
@@ -480,6 +480,11 @@ export default function FairPlay() {
               .slice(0, 30)
               .map((pgn) => ({ pgn, url: "" }))
           : await games(user, platform, speed, limit, a.signal);
+      if (!sample && platform !== "PGN") {
+        accountStatus(platform, user, a.signal).then((status) => {
+          if (!a.signal.aborted) setPlayerBan(status ?? "unavailable");
+        });
+      }
       setReceived(list.length);
       setSource(
         sample || platform === "PGN"
@@ -502,7 +507,12 @@ export default function FairPlay() {
       });
       // Public account-status sweep for every opponent in the scan, straight
       // from the visitor's browser with the server proxy as a fallback.
-      if (!sample && platform !== "PGN" && lastRows.length && !a.signal.aborted) {
+      if (
+        !sample &&
+        platform !== "PGN" &&
+        lastRows.length &&
+        !a.signal.aborted
+      ) {
         const names = [
           ...new Set(lastRows.map((r) => r.opponent.toLowerCase())),
         ].filter((n) => /^[-a-z0-9_]{2,30}$/.test(n));
@@ -519,18 +529,11 @@ export default function FairPlay() {
               )
                 .then((r) => (r.ok ? r.json() : {}))
                 .then((record: Record<string, string>) => {
-                  if (!a.signal.aborted)
-                    setBans((b) => ({ ...b, ...record }));
+                  if (!a.signal.aborted) setBans((b) => ({ ...b, ...record }));
                 })
                 .catch(() => {});
           })
           .catch(() => {});
-      // The player's own account status is the single most decisive public
-      // fact about them — check it automatically, not behind a button.
-      if (!a.signal.aborted)
-        accountStatus(platform, user, a.signal).then((status) => {
-          if (!a.signal.aborted && status) setPlayerBan(status);
-        });
       }
     } catch (e) {
       R([]);
@@ -715,6 +718,7 @@ export default function FairPlay() {
             bans={bans}
             playerBan={playerBan}
             onReset={() => {
+              ref.current?.abort();
               R([]);
               requestAnimationFrame(() =>
                 document
@@ -740,22 +744,22 @@ export default function FairPlay() {
                 We compare the quality of a player’s moves against the fair bar
                 for their own rating, not against their opponents. The bar for
                 accuracy, engine agreement and mistakes comes from published
-                platform statistics for each rating and time control. A
-                standout game clears that bar by a wide margin on accuracy and
-                on engine agreement or avoiding big mistakes. A big mistake
-                gives up the equivalent of at least one pawn.
+                platform statistics for each rating and time control. A standout
+                game clears that bar by a wide margin on accuracy and on engine
+                agreement or avoiding big mistakes. A big mistake gives up the
+                equivalent of at least one pawn.
               </p>
               <p>
                 A full verdict needs five qualifying games with ten or more
-                checkable moves each, three different opponents and 120 moves
-                in total. Three games, two opponents and 60 moves get a
-                labeled first read, and even a single qualifying game gets a
-                labeled glimpse — the numbers, with their small weight stated
-                plainly. Only a sample with nothing measurable to read gets no
-                verdict at all. The report grades what stood out — accuracy,
-                engine agreement, mistakes, consistency, streaks, timing and
-                games above the bar — and lists each signal that fired with its
-                own numbers, so no two reports need to read the same.
+                checkable moves each, three different opponents and 120 moves in
+                total. Three games, two opponents and 60 moves get a labeled
+                first read, and even a single qualifying game gets a labeled
+                glimpse — the numbers, with their small weight stated plainly.
+                Only a sample with nothing measurable to read gets no verdict at
+                all. The report grades what stood out — accuracy, engine
+                agreement, mistakes, consistency, streaks, timing and games
+                above the bar — and lists each signal that fired with its own
+                numbers, so no two reports need to read the same.
               </p>
               <p>
                 After a scan we also check every opponent’s public account
@@ -777,8 +781,8 @@ export default function FairPlay() {
                 available months on Chess.com. Paste up to thirty finished games
                 with player names and results. We skip duplicates, repeated
                 positions, the first eight moves, known opening lines, positions
-                with fewer than four legal moves, and positions where one side is
-                already ahead by four pawns or more. We stop after move 50.
+                with fewer than four legal moves, and positions where one side
+                is already ahead by four pawns or more. We stop after move 50.
                 Every other real decision counts, including sharp positions
                 where one move is clearly best — those carry the most signal.
               </p>

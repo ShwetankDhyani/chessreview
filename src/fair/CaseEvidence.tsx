@@ -80,8 +80,8 @@ export function Signals({ data: d }: { data: Data }) {
             {d.fastBest && (
               <p>
                 On big decisions they took {d.fastBest.quick.toFixed(1)}s when
-                they matched the engine’s move and {d.fastBest.slow.toFixed(1)}
-                s when they didn’t.
+                they matched the engine’s move and {d.fastBest.slow.toFixed(1)}s
+                when they didn’t.
               </p>
             )}
           </>
@@ -247,8 +247,8 @@ export function GameFiles({
       </div>
       <p>
         Pick a game to replay. A star marks a game that clearly cleared the
-        player’s own rating bar. ⚑ marks an opponent whose account the platform
-        has closed.
+        player’s own rating bar. ⚑ marks a platform violation or a closed
+        account.
       </p>
       <div className="game-columns">
         <span>Opponent</span>
@@ -271,7 +271,7 @@ export function GameFiles({
             >
               <span>
                 {g.standout && <i aria-label="Standout">★ </i>}
-                {banned && <i aria-label="Account closed">⚑ </i>}
+                {banned && <i aria-label="Platform account flag">⚑ </i>}
                 <b>{g.opponent}</b> {g.first?.opponentRating || ""}
                 <small>
                   {g.first?.date} ·{" "}
@@ -351,10 +351,12 @@ export function CopySummary({
   title,
   heading,
   bans = {},
+  playerStatus,
   card,
 }: {
   data: Data;
   title: string;
+  playerStatus?: string;
   heading: string;
   bans?: Record<string, string>;
   card?: {
@@ -369,6 +371,7 @@ export function CopySummary({
   );
   const text = [
     title,
+    playerStatus,
     card ? card.headline : heading,
     data.games.length +
       (data.games.length === 1 ? " game" : " games") +
@@ -388,19 +391,19 @@ export function CopySummary({
         : "No qualifying games.",
     data.report.playedLike != null && data.report.rating != null
       ? "Rated around " +
-          data.report.rating +
-          ", played like ~" +
-          data.report.playedLike +
-          "."
+        data.report.rating +
+        ", played like ~" +
+        data.report.playedLike +
+        "."
       : "",
     banned.length
-      ? "Opponents since closed by the platform: " +
-          banned
-            .map(([name, status]) =>
-              status === "fair_play" ? name + " (fair play)" : name,
-            )
-            .join(", ") +
-          "."
+      ? "Opponent account flags: " +
+        banned
+          .map(([name, status]) =>
+            status === "fair_play" ? name + " (platform violation)" : name,
+          )
+          .join(", ") +
+        "."
       : "",
     "Moves alone can’t prove cheating.",
     "https://www.chessreview.org/chess-cheat-detection",
