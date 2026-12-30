@@ -248,3 +248,24 @@ it("labels the share of standout games separately from the technical score", () 
   expect(report.summary).toContain("cannot tell us the odds");
   expect(comparison(evidence(sample([true]))).gameShare).toBe("");
 });
+
+it("discounts trivial recaptures from non-trivial streaks and caps correlated quality points", () => {
+  const trivial = sample([false, false, false, false, false]).map((r, i) => ({
+    ...r,
+    rank: i < 12 ? 1 : 0,
+    match: i < 12,
+    loss: i < 12 ? 0 : 180,
+    isCapture: i < 12,
+    choices: [
+      { score: 180, uci: "e2e4" },
+      { score: 20, uci: "d2d4" },
+      { score: 10, uci: "g1f3" },
+    ],
+  }));
+  const card = scorecard(evidence(trivial));
+  expect(card.findings.some((f) => f.key === "streak")).toBe(false);
+  // Correlated quality findings are capped at 4 pts total even if all 4 fire.
+  const strong = scorecard(evidence(sample([true, true, true, true, true])));
+  expect(strong.findings.some((f) => f.key === "zscore")).toBe(true);
+  expect(strong.grade).toBeLessThanOrEqual(14);
+});

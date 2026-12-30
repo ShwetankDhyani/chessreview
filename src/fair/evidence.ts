@@ -1,5 +1,11 @@
 import { stats, type Row } from "./scan";
 import { summarize } from "./summary";
+import {
+  isTrivialMove,
+  moveGap,
+  moveZScore,
+  rowWinLoss,
+} from "./benchmarks";
 
 export { accuracy, agreement } from "./benchmarks";
 
@@ -22,7 +28,8 @@ function medianSeconds(rows: Row[]) {
   if (t.length < 5) return null;
   return (t[Math.floor((t.length - 1) / 2)] + t[Math.floor(t.length / 2)]) / 2;
 }
-// Ignore an apparent streak across a skipped move, an opening or a new game.
+// Ignore an apparent streak across a skipped move, an opening, trivial
+// recaptures / obvious one-move shots, or a new game.
 export function longestRun(own: Row[]) {
   let length = 0,
     best = 0,
@@ -31,7 +38,8 @@ export function longestRun(own: Row[]) {
   own.forEach((r, i) => {
     const move = Number(r.fen.split(" ")[5]);
     const follows = own[i - 1]?.game === r.game && move === last + 1;
-    length = r.match ? (follows ? length + 1 : 1) : 0;
+    const counts = r.match && !isTrivialMove(r);
+    length = counts ? (follows ? length + 1 : 1) : 0;
     last = move;
     if (length > best) {
       best = length;
@@ -41,8 +49,9 @@ export function longestRun(own: Row[]) {
   return best >= 3 ? { start, length: best, first: own[start] } : null;
 }
 
-export function evidence(rows: Row[], speed = "blitz") {
+export function evidence(rows: Row[], speed?: string) {
   const report = summarize(rows, speed);
+  const resolvedSpeed = report.speed;
   const own = rows.filter((r) => !r.peer);
   const games = report.games.map((g) => {
     const group = own.filter((r) => r.game === g.game);
@@ -90,6 +99,79 @@ export function evidence(rows: Row[], speed = "blitz") {
     quick != null && slow != null && slow > 0
       ? { quick, slow, ratio: quick / slow }
       : null;
+
+  // Regan-style complexity-weighted expected-loss z-score on qualifying games.
+  const qualIds = new Set(
+    games.filter((g) => g.rating && g.own.moves >= 10).map((g) => g.game),
+  );
+  const qualOwn = own.filter((r) => qualIds.has(r.game));
+  const zScore = moveZScore(qualOwn, report.rating, resolvedSpeed);
+
+  // Hard vs easy move accuracy gap (catches selective engine use).
+  const hardMoves = qualOwn.filter(
+    (r) => moveGap(r) < 40 && Math.abs(r.choices[0]?.score ?? 0) < 300,
+  );
+  const easyMoves = qualOwn.filter((r) => moveGap(r) >= 100);
+  const hardVsEasy =
+    hardMoves.length >= 15 && easyMoves.length >= 10
+      ? {
+          hardLoss:
+            Math.round(
+              (10 * hardMoves.reduce((s, r) => s + rowWinLoss(r), 0)) /
+                hardMoves.length,
+            ) / 10,
+          easyLoss:
+            Math.round(
+              (10 * easyMoves.reduce((s, r) => s + rowWinLoss(r), 0)) /
+                easyMoves.length,
+            ) / 10,
+          hardCount: hardMoves.length,
+          easyCount: easyMoves.length,
+        }
+      : null;
+
+  // Time-pressure resilience: engine users stay flat or improve under <=30s.
+  const pressureGap =
+    pressure.length >= 10 && normal.length >= 20
+      ? {
+          pressureLoss:
+            Math.round(
+              (10 * pressure.reduce((s, r) => s + rowWinLoss(r), 0)) /
+                pressure.length,
+            ) / 10,
+          normalLoss:
+            Math.round(
+              (10 * normal.reduce((s, r) => s + rowWinLoss(r), 0)) /
+                normal.length,
+            ) / 10,
+          pressureCount: pressure.length,
+          normalCount: normal.length,
+        }
+      : null;
+
+  // Kaladin-inspired self-baseline shift: compare older half vs newer half
+  // of dated qualifying games.
+  const datedQual = rated.filter((g) => g.own.moves >= 10);
+  let shift: {
+    olderAcc: number;
+    newerAcc: number;
+    delta: number;
+    games: number;
+  } | null = null;
+  if (datedQual.length >= 8) {
+    const mid = Math.floor(datedQual.length / 2);
+    const older = datedQual.slice(0, mid);
+    const newer = datedQual.slice(mid);
+    const olderAcc = older.reduce((s, g) => s + g.accuracy, 0) / older.length;
+    const newerAcc = newer.reduce((s, g) => s + g.accuracy, 0) / newer.length;
+    shift = {
+      olderAcc: Math.round(olderAcc * 10) / 10,
+      newerAcc: Math.round(newerAcc * 10) / 10,
+      delta: Math.round((newerAcc - olderAcc) * 10) / 10,
+      games: datedQual.length,
+    };
+  }
+
   return {
     games,
     run: longestRun(own),
@@ -111,6 +193,10 @@ export function evidence(rows: Row[], speed = "blitz") {
     score: stats(own)!,
     playedLike: report.playedLike,
     fastBest,
-    speed,
+    speed: resolvedSpeed,
+    zScore,
+    hardVsEasy,
+    pressureGap,
+    shift,
   };
 }

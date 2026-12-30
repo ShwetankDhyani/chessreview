@@ -43,11 +43,31 @@ const MISTAKES: Point[] = [
   [3200, 5],
 ];
 // Faster games leave less time to calculate, so the fair bar per rating
-// shifts with the time control the games were played at.
-const SPEED_OFFSETS: Record<string, [accuracy: number, top3: number]> = {
-  bullet: [-4, -5],
-  blitz: [0, 0],
-  rapid: [2, 4],
+// shifts with the time control (accuracy, top-3 agreement, mistake rate).
+const SPEED_OFFSETS: Record<
+  string,
+  [accuracy: number, top3: number, mistakes: number]
+> = {
+  bullet: [-4, -5, 4],
+  blitz: [0, 0, 0],
+  rapid: [2, 4, -2],
+};
+// Expected mean win-% loss per decision (0..100 scale) and per-move SD
+// calibrated against rating, for Ken Regan-inspired z-scoring.
+const EXPECTED_WIN_LOSS: Point[] = [
+  [400, 14.0],
+  [800, 10.5],
+  [1200, 8.8],
+  [1600, 7.2],
+  [2000, 5.6],
+  [2400, 4.3],
+  [2800, 3.2],
+  [3200, 2.4],
+];
+const WIN_LOSS_SPEED_OFFSETS: Record<string, number> = {
+  bullet: 1.5,
+  blitz: 0,
+  rapid: -0.7,
 };
 function interpolate(table: Point[], x: number) {
   const lo = table[0][0],
@@ -75,12 +95,116 @@ function invert(table: Point[], y: number) {
     }
   return table[table.length - 1][0];
 }
-export function expected(rating: number, speed = "blitz") {
-  const [da, dt] = SPEED_OFFSETS[speed] || SPEED_OFFSETS.blitz;
+export function expected(
+  rating: number,
+  speed = "blitz",
+  opponentRating?: number | null,
+) {
+  const [da, dt, dm] = SPEED_OFFSETS[speed] || SPEED_OFFSETS.blitz;
+  // Conservative opponent-strength adjustment: beating a weaker opponent
+  // naturally inflates accuracy and lowers blunder rate slightly.
+  const diff =
+    opponentRating && opponentRating > 0
+      ? Math.max(-400, Math.min(400, rating - opponentRating))
+      : 0;
+  const oppAcc = diff * 0.006; // +2.4 pts max vs 400 Elo weaker
+  const oppTop3 = diff * 0.008;
+  const oppMist = -diff * 0.006;
   return {
-    accuracy: interpolate(ACCURACY, rating) + da,
-    top3: interpolate(TOP3, rating) + dt,
-    mistakes: interpolate(MISTAKES, rating),
+    accuracy: Math.max(30, Math.min(98, interpolate(ACCURACY, rating) + da + oppAcc)),
+    top3: Math.max(20, Math.min(96, interpolate(TOP3, rating) + dt + oppTop3)),
+    mistakes: Math.max(1, Math.min(45, interpolate(MISTAKES, rating) + dm + oppMist)),
+  };
+}
+
+/**
+ * Regan-inspired move complexity weight.
+ * Trivial recaptures and obvious one-move shots (#1 - #2 >= 150cp) carry
+ * little evidence of engine use; close/sharp decisions carry the most.
+ */
+export function moveGap(r: Row): number {
+  const [first, second] = r.choices;
+  if (!first || !second) return 0;
+  return Math.max(0, first.score - second.score);
+}
+
+export function isTrivialMove(r: Row): boolean {
+  const gap = moveGap(r);
+  if (gap >= 200) return true;
+  if (r.isCapture && gap >= 120) return true;
+  return false;
+}
+
+export function complexityWeight(r: Row): number {
+  const gap = moveGap(r);
+  const absEval = Math.abs(r.choices[0]?.score ?? 0);
+  if (gap >= 200) return 0.2;
+  if (r.isCapture && gap >= 120) return 0.25;
+  if (gap >= 120) return 0.5;
+  if (gap >= 60 && !r.isCapture && !r.isCheck && absEval < 300) return 1.2;
+  if (gap < 40 && absEval < 300) return 1.35;
+  return 1.0;
+}
+
+/** Per-move win-% loss (0..100 scale). */
+export function rowWinLoss(r: Row): number {
+  const before = r.choices[0]?.score ?? 0;
+  return Math.max(0, winPercentFromCp(before) - winPercentFromCp(before - r.loss));
+}
+
+export type ZScoreResult = {
+  z: number;
+  observedLoss: number;
+  expectedLoss: number;
+  effectiveN: number;
+};
+
+/**
+ * Complexity-weighted expected-loss z-score (inspired by Ken Regan's IPR
+ * z-score). Positive z means fewer errors than expected for this rating,
+ * speed, and opponent pool.
+ */
+export function moveZScore(
+  rows: Row[],
+  rating: number | null,
+  speed = "blitz",
+): ZScoreResult | null {
+  if (!rating || rows.length < 10) return null;
+  const baseExpected =
+    interpolate(EXPECTED_WIN_LOSS, rating) + (WIN_LOSS_SPEED_OFFSETS[speed] ?? 0);
+  // Adjust slightly for average opponent strength differential.
+  const oppDiffs = rows.flatMap((r) =>
+    r.opponentRating && r.opponentRating > 0
+      ? [Math.max(-400, Math.min(400, rating - r.opponentRating))]
+      : [],
+  );
+  const avgDiff = oppDiffs.length
+    ? oppDiffs.reduce((a, b) => a + b, 0) / oppDiffs.length
+    : 0;
+  const expectedLoss = Math.max(1.2, baseExpected - avgDiff * 0.0025);
+  // Per-move SD scales roughly with expected loss (floor avoids tiny denom).
+  const moveSd = Math.max(6.5, expectedLoss * 1.45);
+
+  let wSum = 0;
+  let w2Sum = 0;
+  let lossSum = 0;
+  for (const r of rows) {
+    const w = complexityWeight(r);
+    wSum += w;
+    w2Sum += w * w;
+    lossSum += w * rowWinLoss(r);
+  }
+  if (wSum <= 0) return null;
+  const observedLoss = lossSum / wSum;
+  // Kish effective sample size accounts for unequal complexity weights.
+  const effectiveN = (wSum * wSum) / w2Sum;
+  const se = moveSd / Math.sqrt(Math.max(1, effectiveN));
+  const z = (expectedLoss - observedLoss) / se;
+  return {
+    z: Math.round(z * 100) / 100,
+    observedLoss: Math.round(observedLoss * 10) / 10,
+    expectedLoss: Math.round(expectedLoss * 10) / 10,
+    effectiveN: Math.round(effectiveN * 10) / 10,
   };
 }
 // The rating whose expected accuracy best matches the measured play.

@@ -1,5 +1,12 @@
 import { expect, it, vi, afterEach } from "vitest";
-import { positions, stats, games, type Row } from "./scan";
+import {
+  positions,
+  stats,
+  games,
+  inferSpeedFromTimeControl,
+  splitPgns,
+  type Row,
+} from "./scan";
 const pgn = `[White "Ada"]
 [Black "Bo"]
 [WhiteElo "1600"]
@@ -108,4 +115,13 @@ it("honors a provider cooldown while allowing cached imports and the other platf
   } finally {
     vi.useRealTimers();
   }
+});
+it("infers time-control speed and splits PGNs without requiring [Event]", () => {
+  expect(inferSpeedFromTimeControl("60+0")).toBe("bullet");
+  expect(inferSpeedFromTimeControl("180+2")).toBe("blitz");
+  expect(inferSpeedFromTimeControl("600+0")).toBe("rapid");
+  expect(inferSpeedFromTimeControl("86400")).toBe("rapid");
+  expect(inferSpeedFromTimeControl("-")).toBeNull();
+  const multi = `[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n[White "C"]\n[Black "D"]\n[Result "0-1"]\n\n1. d4 d5 0-1`;
+  expect(splitPgns(multi)).toHaveLength(2);
 });

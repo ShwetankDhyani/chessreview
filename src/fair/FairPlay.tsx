@@ -7,7 +7,7 @@ import { Signals, GameFiles, Replay, CopySummary } from "./CaseEvidence";
 import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
-import { games, scan, ImportPaused, type Row } from "./scan";
+import { games, scan, splitPgns, ImportPaused, type Row } from "./scan";
 import { accountStatus, opponentStatus, statusLabel } from "./status";
 import { comparison } from "./comparison";
 import {
@@ -92,9 +92,10 @@ function Report({
   const { n, heading, reason } = summary;
   const review = useMemo(() => comparison(data), [data]);
   const { card, range } = review;
+  const resolvedSpeed = data.speed;
   const lowLoss = useMemo(
-    () => lowLossReview(own, source?.speed),
-    [own, source],
+    () => lowLossReview(review.eligible.own, source?.speed ?? data.speed),
+    [review.eligible.own, source, data.speed],
   );
   const timing = useMemo(() => clockReview(data.games), [data]);
   const { clock } = card.clues;
@@ -203,11 +204,12 @@ function Report({
           ) : (
             <>
               <p>
-                {clock?.repeated
-                  ? clock.text + ". Steady timing alone can reflect habit."
-                  : card.findings[0]?.text
-                    ? card.findings[0].text + "."
-                    : "Across these games, the player’s moves didn’t trigger any of our checks for repeated unusual play."}
+                {card.findings[0]?.text
+                  ? card.findings[0].text +
+                    (clock?.repeated && card.findings[0].key === "timing"
+                      ? ". Steady timing alone can reflect habit."
+                      : ".")
+                  : "Across these games, the player’s moves didn’t trigger any of our checks for repeated unusual play."}
               </p>
               <p>
                 {review.pairs.length >= 3
@@ -330,7 +332,7 @@ function Report({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Lichess’s threshold for {source?.speed} ↗
+              Lichess’s threshold for {resolvedSpeed} ↗
             </a>{" "}
             on our selected moves. Lichess evaluates a different set of
             positions.
@@ -341,7 +343,7 @@ function Report({
       <Comparisons
         replay={replayGame}
         review={review}
-        speed={source?.speed ?? "blitz (PGN default)"}
+        speed={source?.speed ?? resolvedSpeed + " (from PGN)"}
       />
       {source && (
         <div className="case-account" role="status">
@@ -402,6 +404,43 @@ function Report({
           for the rating comparison. We leave out duplicates and games without
           usable positions.
         </p>
+        {review.eligible.zScore && (
+          <p>
+            Complexity-weighted expected-loss z-score:{" "}
+            <b>
+              {review.eligible.zScore.z >= 0 ? "+" : ""}
+              {review.eligible.zScore.z.toFixed(2)}
+            </b>{" "}
+            ({review.eligible.zScore.observedLoss.toFixed(1)}% weighted loss vs{" "}
+            {review.eligible.zScore.expectedLoss.toFixed(1)}% expected across{" "}
+            {review.eligible.zScore.effectiveN.toFixed(0)} weighted decisions).
+          </p>
+        )}
+        {review.eligible.hardVsEasy && (
+          <p>
+            Move difficulty check: average loss was{" "}
+            {review.eligible.hardVsEasy.hardLoss.toFixed(1)}% on hard/close
+            decisions ({review.eligible.hardVsEasy.hardCount} moves) vs{" "}
+            {review.eligible.hardVsEasy.easyLoss.toFixed(1)}% on simpler moves (
+            {review.eligible.hardVsEasy.easyCount} moves).
+          </p>
+        )}
+        {review.eligible.shift && (
+          <p>
+            Within-sample shift ({review.eligible.shift.games} dated games):
+            older half {review.eligible.shift.olderAcc.toFixed(1)}% vs newer
+            half {review.eligible.shift.newerAcc.toFixed(1)}% (
+            {review.eligible.shift.delta >= 0 ? "+" : ""}
+            {review.eligible.shift.delta.toFixed(1)} pts).
+          </p>
+        )}
+        {card.clockCorr && (
+          <p>
+            Thinking-time vs move-complexity correlation:{" "}
+            {card.clockCorr.rho.toFixed(2)} across {card.clockCorr.count} timed
+            moves (positive is typical human play).
+          </p>
+        )}
         {review.report.playedLike != null && review.report.rating && (
           <p>
             Based on accuracy alone, these qualifying moves roughly match our
@@ -415,7 +454,7 @@ function Report({
             to each side’s usual pace. It skips time scrambles.
           </p>
         )}
-        <Signals data={data} />
+        <Signals data={review.eligible} />
         {run && (
           <div className="case-account case-run">
             <b>Longest run of engine matches</b>
@@ -644,7 +683,9 @@ export default function FairPlay() {
     B(true);
     E("");
     F(0);
-    R([]);
+    // Preserve an existing report when expanding (e.g. 20 -> 30 games) hits a 429.
+    const expanding = rows.length > 0 && !sample && platform !== "PGN";
+    if (!expanding) R([]);
     H(
       sample
         ? "Morphy · Paris, 1858"
@@ -653,12 +694,11 @@ export default function FairPlay() {
     try {
       const list =
         sample || platform === "PGN"
-          ? (sample ? example : pgn)
-              .trim()
-              .split(/\n(?=\[Event ")/)
+          ? splitPgns(sample ? example : pgn)
               .slice(0, 30)
               .map((pgn) => ({ pgn, url: "" }))
           : await games(user, platform, speed, limit, a.signal);
+      if (expanding) R([]);
       if (!sample && platform !== "PGN") {
         accountStatus(platform, user, a.signal).then((status) => {
           if (!a.signal.aborted) setPlayerBan(status ?? "unavailable");

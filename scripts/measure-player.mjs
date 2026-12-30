@@ -111,11 +111,32 @@ function harmonic(values) {
   for (const v of values) sum += 1 / Math.max(v, 0.01);
   return values.length / sum;
 }
+function stdev(values) {
+  if (values.length < 2) return 0;
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  return Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / (values.length - 1));
+}
 function gameAccuracy(epLosses) {
   if (!epLosses.length) return 0;
   const scores = epLosses.map(moveAccuracy);
-  // harmonic mean is the dominant half of the repo's formula; close enough for calibration
-  return Math.round(Math.min(99.9, harmonic(scores)) * 10) / 10;
+  // Mirror src/analysis/caps2Accuracy.ts exactly: average of volatility-weighted
+  // mean and harmonic mean.
+  const winPath = [50];
+  for (const loss of epLosses) {
+    winPath.push(Math.min(100, Math.max(0, winPath[winPath.length - 1] - loss * 100)));
+  }
+  const windowSize = Math.min(8, Math.max(2, Math.floor(epLosses.length / 10)));
+  let num = 0, den = 0;
+  for (let i = 0; i < epLosses.length; i++) {
+    const start = Math.max(0, Math.min(i, winPath.length - windowSize));
+    const sd = stdev(winPath.slice(start, start + windowSize));
+    const w = Math.min(12, Math.max(0.5, sd > 0 ? sd : 0.5));
+    num += scores[i] * w;
+    den += w;
+  }
+  const volWeighted = den > 0 ? num / den : 0;
+  const raw = (volWeighted + harmonic(scores)) / 2;
+  return Math.round(Math.min(99.9, Math.max(0, raw)) * 10) / 10;
 }
 
 const summary = [];

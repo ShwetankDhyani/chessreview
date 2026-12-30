@@ -5,11 +5,12 @@ import { summarize } from "./summary";
 
 type Data = ReturnType<typeof evidence>;
 
-// Maxima in scorecard order: accuracy, agreement, mistakes, consistency,
-// streaks, timing and frequency of standout games. A score is a share
-// of rule weights, never a percentile or a probability.
-export const maximum = 3 + 2 + 2 + 1 + 3 + 1 + 2;
-const points = (grade: number) => Math.round((100 * grade) / maximum);
+// Maxima in scorecard order: move-quality cap (z-score / accuracy / top-3 /
+// mistakes = 4), complexity (1), consistency (1), non-trivial streaks (3),
+// timing (1), time-pressure (1), baseline shift (1), standout games (2).
+// A score is a share of rule weights, never a percentile or a probability.
+export const maximum = 4 + 1 + 1 + 3 + 1 + 1 + 1 + 2;
+const points = (grade: number) => Math.min(100, Math.round((100 * grade) / maximum));
 
 export function comparison(data: Data) {
   const games = data.games.filter((g) => g.rating && g.own.moves >= 10);
@@ -183,5 +184,6 @@ export function comparison(data: Data) {
     peerLine,
     report,
     summary,
+    eligible,
   };
 }

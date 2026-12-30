@@ -1,8 +1,14 @@
 import type { Row } from "./scan";
 import type { evidence } from "./evidence";
 
-function closeChoice({ choices: [best, next] }: Row) {
-  return next && Math.abs(best.score) < 300 && best.score - next.score < 150;
+function closeChoice(row: Row) {
+  const [best, next] = row.choices;
+  if (!next || Math.abs(best.score) >= 300) return false;
+  const gap = best.score - next.score;
+  // Require genuinely close decisions (<= 50cp, stricter for recaptures) so
+  // obvious hanging pieces don't masquerade as engine-like precision.
+  if (row.isCapture && gap >= 25) return false;
+  return gap < 50;
 }
 
 // Eight or nine checked moves can be interesting to replay but cannot
