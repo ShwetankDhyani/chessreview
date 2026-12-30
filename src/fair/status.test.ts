@@ -1,0 +1,110 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { opponentStatus, playerProfile } from "./status";
+
+function response(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status });
+}
+afterEach(() => vi.unstubAllGlobals());
+it("classifies lichess and chess.com account states and caches them", async () => {
+  const fetcher = vi.fn(async (url: string) => {
+    const name = url.split("/").pop();
+    if (url.includes("lichess.org"))
+      return response(
+        name === "marked"
+          ? { id: "Marked", tosViolation: true }
+          : name === "gone"
+            ? { id: "Gone", disabled: true }
+            : { id: "Fine" },
+      );
+    return response(
+      name === "cheat"
+        ? { status: "closed:fair_play_violations" }
+        : name === "left"
+          ? { status: "closed" }
+          : { status: "basic" },
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const first = await opponentStatus("Lichess", [
+    "Marked",
+    "gone",
+    "fine",
+    "bad name!",
+  ]);
+  expect(first.statuses).toEqual({
+    marked: "fair_play",
+    gone: "closed",
+    fine: "ok",
+  });
+  expect(first.failed).toEqual([]);
+  const chess = await opponentStatus("Chess.com", ["cheat", "left", "hikaru"]);
+  expect(chess.statuses).toEqual({
+    cheat: "fair_play",
+    left: "closed",
+    hikaru: "ok",
+  });
+  // Cached lichess answers do not hit the network again.
+  await opponentStatus("Lichess", ["fine"]);
+  expect(fetcher.mock.calls.filter(([u]) => String(u).includes("lichess"))).toHaveLength(3);
+});
+it("treats an unresolvable profile as closed and reports lookup failures", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (String(url).includes("lichess")) return response({}, 404);
+      throw new TypeError("blocked");
+    }),
+  );
+  const result = await opponentStatus("Lichess", ["vanished"]);
+  expect(result.statuses).toEqual({ vanished: "closed" });
+  const blocked = await opponentStatus("Chess.com", ["someone"]);
+  expect(blocked.statuses).toEqual({});
+  expect(blocked.failed).toEqual(["someone"]);
+});
+it("falls back to the server proxy when the browser cannot reach the platform", async () => {
+  const fetcher = vi.fn(async (url: string) => {
+    if (String(url).startsWith("/api/"))
+      return response({
+        joined: 1000,
+        games: 42,
+        title: "GM",
+        status: "Account closed",
+      });
+    throw new TypeError("blocked");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const profile = await playerProfile("Chess.com", "someone");
+  expect(profile).toEqual({
+    joined: 1000,
+    games: 42,
+    title: "GM",
+    status: "Account closed",
+  });
+});
+it("normalizes the live profile fields for both platforms", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      String(url).includes("lichess")
+        ? response({
+            createdAt: 5000,
+            count: { all: 7 },
+            title: "LM",
+            tosViolation: true,
+          })
+        : response({ joined: 5, title: "GM", status: "premium" }),
+    ),
+  );
+  expect(await playerProfile("Lichess", "a")).toEqual({
+    joined: 5000,
+    games: 7,
+    title: "LM",
+    status: "Closed by the platform for fair play violations",
+  });
+  expect(await playerProfile("Chess.com", "a")).toEqual({
+    joined: 5000,
+    games: null,
+    title: "GM",
+    status: null,
+  });
+});
