@@ -273,25 +273,39 @@ async function withPrepStats(stats) {
       stripH2hFromReviewStats,
       preferRicherPrep,
     } = await import("./prepStats.mjs");
-    // Recover H2H rows stored via the legacy /stats/review compat path.
+    const { extractToolsAndLegacyCount, emptyToolsAdminStats } = await import(
+      "./toolStats.mjs"
+    );
+    // Recover H2H rows stored via the legacy /stats/review compat path so they
+    // don't pollute review counts.
     const { stats: cleaned, prepFromReviews } = stripH2hFromReviewStats(stats);
     Object.assign(stats, cleaned);
     const dedicated = await getPrepAdminStats(stats.prep ?? null);
-    stats.prep = preferRicherPrep(dedicated, prepFromReviews);
+    const mergedPrep = preferRicherPrep(dedicated, prepFromReviews);
+    stats.tools = extractToolsAndLegacyCount({
+      ...stats,
+      prep: mergedPrep,
+    });
+    // Keep legacy H2H rows out of the admin payload (only expose legacy count).
+    delete stats.prep;
+    void emptyToolsAdminStats;
   } catch {
-    if (!stats.prep) {
-      stats.prep = {
-        lookupsServed: 0,
+    if (!stats.tools) {
+      stats.tools = {
+        totalRuns: 0,
+        cheatScans: 0,
+        predictorRuns: 0,
         countryCount: 0,
         countries: [],
         byPlatform: [],
-        modeSummary: { solo: 0, compare: 0, compareSkipped: 0 },
-        cacheSummary: { hits: 0, misses: 0, hitRatePct: null },
+        bySpeed: [],
         avgDurationMs: null,
         recent: [],
         recentTotal: 0,
+        legacyH2hCount: 0,
       };
     }
+    delete stats.prep;
   }
   return stats;
 }
@@ -430,6 +444,42 @@ export function createReviewStatsMiddleware() {
       return;
     }
 
+    if (url === "/api/stats/tool" && req.method === "OPTIONS") {
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    if (url === "/api/stats/tool" && req.method === "POST") {
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      void (async () => {
+        try {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const raw = Buffer.concat(chunks).toString("utf8");
+          const body = raw ? JSON.parse(raw) : {};
+          const { normalizeToolPayload, recordToolEvent, geoFromHeaders: toolGeo } =
+            await import("./toolStats.mjs");
+          const row = normalizeToolPayload(body, toolGeo(req.headers));
+          const result = await recordToolEvent(row);
+          res.statusCode = 200;
+          res.end(JSON.stringify({ ok: true, ...result }));
+        } catch (e) {
+          res.statusCode = 400;
+          res.end(
+            JSON.stringify({
+              error: e instanceof Error ? e.message : "Invalid payload",
+            })
+          );
+        }
+      })();
+      return;
+    }
+
     if (
       (url === "/api/stats/prep" ||
         url === "/api/prep-events" ||
@@ -441,6 +491,42 @@ export function createReviewStatsMiddleware() {
       res.setHeader("Access-Control-Allow-Headers", "Content-Type");
       res.statusCode = 204;
       res.end();
+      return;
+    }
+
+    if (url === "/api/stats/tool" && req.method === "OPTIONS") {
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
+    if (url === "/api/stats/tool" && req.method === "POST") {
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      void (async () => {
+        try {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const raw = Buffer.concat(chunks).toString("utf8");
+          const body = raw ? JSON.parse(raw) : {};
+          const { normalizeToolPayload, recordToolEvent, geoFromHeaders: toolGeo } =
+            await import("./toolStats.mjs");
+          const row = normalizeToolPayload(body, toolGeo(req.headers));
+          const result = await recordToolEvent(row);
+          res.statusCode = 200;
+          res.end(JSON.stringify({ ok: true, ...result }));
+        } catch (e) {
+          res.statusCode = 400;
+          res.end(
+            JSON.stringify({
+              error: e instanceof Error ? e.message : "Invalid payload",
+            })
+          );
+        }
+      })();
       return;
     }
 
@@ -514,6 +600,13 @@ export function createReviewStatsMiddleware() {
           for await (const chunk of req) chunks.push(chunk);
           const raw = Buffer.concat(chunks).toString("utf8");
           const body = raw ? JSON.parse(raw) : {};
+          if (body?.action === "purge-h2h") {
+            const { purgeLegacyH2h } = await import("./toolStats.mjs");
+            const result = await purgeLegacyH2h(key);
+            res.statusCode = 200;
+            res.end(JSON.stringify(result));
+            return;
+          }
           if (
             body?.action === "site-settings" ||
             typeof body?.testingMode === "boolean" ||

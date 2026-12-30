@@ -13,9 +13,10 @@ import {
   fetchAdminStats,
   formatReviewsServed,
   platformLabel,
+  purgeLegacyH2h,
   type AdminReviewStats,
-  type RecentPrepLookupRow,
   type RecentReviewRow,
+  type RecentToolEventRow,
 } from "../utils/reviewStats";
 import {
   fetchSiteSettings,
@@ -92,15 +93,19 @@ function playersLabel(row: RecentReviewRow) {
   return `${w} vs ${b}`;
 }
 
-function prepModeLabel(row: RecentPrepLookupRow) {
-  if (row.compare_skipped) return "Compare skipped";
-  if (row.compare) return "Compare";
-  return "Solo";
+function toolBadgeLabel(tool: RecentToolEventRow["tool"]) {
+  return tool === "predictor" ? "Predictor" : "Cheat Detect";
 }
 
-function prepCacheLabel(hit: boolean | null | undefined) {
-  if (hit === true) return "Hit";
-  if (hit === false) return "Miss";
+function toolResultLabel(row: RecentToolEventRow) {
+  if (row.tool === "cheat") {
+    if (row.score != null && row.verdict) return `${row.score}/100 · ${row.verdict}`;
+    if (row.score != null) return `${row.score}/100`;
+    return row.verdict ?? "—";
+  }
+  if (row.a_win_pct != null && row.b_win_pct != null) {
+    return `${row.a_win_pct.toFixed(0)}% vs ${row.b_win_pct.toFixed(0)}%`;
+  }
   return "—";
 }
 
@@ -118,7 +123,10 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [recentPage, setRecentPage] = useState(0);
-  const [prepRecentPage, setPrepRecentPage] = useState(0);
+  const [toolRecentPage, setToolRecentPage] = useState(0);
+  const [toolFilter, setToolFilter] = useState<"all" | "cheat" | "predictor">("all");
+  const [purgeBusy, setPurgeBusy] = useState(false);
+  const [purgeNote, setPurgeNote] = useState<string | null>(null);
   const [testingMode, setTestingMode] = useState(false);
   const [testingBusy, setTestingBusy] = useState(false);
   const [testingError, setTestingError] = useState<string | null>(null);
@@ -138,7 +146,7 @@ export default function AdminPage() {
       const data = await fetchAdminStats(key);
       setStats(data);
       setRecentPage(0);
-      setPrepRecentPage(0);
+      setToolRecentPage(0);
       saveSessionAdminKey(key);
       setAdminKey(key);
       try {
@@ -248,20 +256,27 @@ export default function AdminPage() {
     return all.slice(start, start + RECENT_PAGE_SIZE);
   }, [stats?.recent, recentPage]);
 
-  const prep = stats?.prep;
-  const prepLookups = prep?.lookupsServed ?? 0;
-  const prepRecentTotal = prep?.recentTotal ?? prep?.recent?.length ?? 0;
-  const prepRecentPageCount = Math.max(
+  const tools = stats?.tools;
+  const toolTotalRuns = tools?.totalRuns ?? 0;
+  const toolCheatScans = tools?.cheatScans ?? 0;
+  const toolPredictorRuns = tools?.predictorRuns ?? 0;
+  const legacyH2hCount = tools?.legacyH2hCount ?? 0;
+  const filteredToolRows = useMemo(() => {
+    const all = tools?.recent ?? [];
+    if (toolFilter === "all") return all;
+    return all.filter((r) => r.tool === toolFilter);
+  }, [tools?.recent, toolFilter]);
+  const toolRecentTotal = filteredToolRows.length;
+  const toolRecentPageCount = Math.max(
     1,
-    Math.ceil(prepRecentTotal / RECENT_PAGE_SIZE)
+    Math.ceil(toolRecentTotal / RECENT_PAGE_SIZE)
   );
-  const prepRecentSlice = useMemo(() => {
-    const all = prep?.recent ?? [];
-    const start = prepRecentPage * RECENT_PAGE_SIZE;
-    return all.slice(start, start + RECENT_PAGE_SIZE);
-  }, [prep?.recent, prepRecentPage]);
-  const prepCountryRows = prep?.countries ?? [];
-  const prepCountryChartHeight = Math.max(prepCountryRows.length * 28, 160);
+  const toolRecentSlice = useMemo(() => {
+    const start = toolRecentPage * RECENT_PAGE_SIZE;
+    return filteredToolRows.slice(start, start + RECENT_PAGE_SIZE);
+  }, [filteredToolRows, toolRecentPage]);
+  const toolCountryRows = tools?.countries ?? [];
+  const toolCountryChartHeight = Math.max(toolCountryRows.length * 28, 160);
 
   const savedGames = stats?.savedGames;
   const savedTotal = savedGames?.total ?? 0;
@@ -277,17 +292,39 @@ export default function AdminPage() {
   }, [recentPage, recentPageCount]);
 
   useEffect(() => {
-    if (prepRecentPage > 0 && prepRecentPage >= prepRecentPageCount) {
-      setPrepRecentPage(Math.max(0, prepRecentPageCount - 1));
+    if (toolRecentPage > 0 && toolRecentPage >= toolRecentPageCount) {
+      setToolRecentPage(Math.max(0, toolRecentPageCount - 1));
     }
-  }, [prepRecentPage, prepRecentPageCount]);
+  }, [toolRecentPage, toolRecentPageCount]);
 
-  const prepRecentStart =
-    prepRecentTotal === 0 ? 0 : prepRecentPage * RECENT_PAGE_SIZE + 1;
-  const prepRecentEnd = Math.min(
-    prepRecentTotal,
-    (prepRecentPage + 1) * RECENT_PAGE_SIZE
+  const toolRecentStart =
+    toolRecentTotal === 0 ? 0 : toolRecentPage * RECENT_PAGE_SIZE + 1;
+  const toolRecentEnd = Math.min(
+    toolRecentTotal,
+    (toolRecentPage + 1) * RECENT_PAGE_SIZE
   );
+
+  const handlePurgeH2h = async () => {
+    if (!adminKey || purgeBusy) return;
+    setPurgeBusy(true);
+    setPurgeNote(null);
+    try {
+      const res = await purgeLegacyH2h(adminKey);
+      const removed = res.removedEngine + res.removedSupabase + res.removedLocal;
+      setPurgeNote(
+        res.engineSupported
+          ? `Purged ${removed} legacy H2H record${removed === 1 ? "" : "s"}.`
+          : `Removed ${res.removedSupabase} DB record${res.removedSupabase === 1 ? "" : "s"}. Pull & restart the engine server to physically delete older file records.`
+      );
+      await load(adminKey);
+    } catch (e) {
+      setPurgeNote(
+        e instanceof Error ? e.message : "Could not purge H2H records."
+      );
+    } finally {
+      setPurgeBusy(false);
+    }
+  };
 
   if (!adminKey || error === "Invalid admin key") {
     return (
@@ -505,41 +542,61 @@ export default function AdminPage() {
         </AdminSection>
 
         <AdminSection
-          id="h2h-overview"
-          title="H2H overview"
-          description="Head-to-head form lookup volume and reach."
+          id="tools-overview"
+          title="Cheat Detect & Predictor"
+          description="Live usage across Cheat Detect scans and Match Predictor runs (replaces legacy H2H)."
           defaultOpen
-          badge={prepLookups > 0 ? formatReviewsServed(prepLookups) : undefined}
+          badge={toolTotalRuns > 0 ? formatReviewsServed(toolTotalRuns) : undefined}
         >
           {loading && !stats ? (
             <p className="text-sm text-chess-muted">Loading…</p>
           ) : !stats ? (
             <p className="text-sm text-chess-muted">
-              Could not load H2H stats.
+              Could not load tool stats.
             </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard
-                label="Lookups served"
-                value={formatReviewsServed(prepLookups)}
-                accent
-              />
-              <StatCard
-                label="Countries"
-                value={String(prep?.countryCount ?? 0)}
-              />
-              <StatCard
-                label="Compare mode"
-                value={String(prep?.modeSummary?.compare ?? 0)}
-              />
-              <StatCard
-                label="Cache hit rate"
-                value={
-                  prep?.cacheSummary?.hitRatePct != null
-                    ? `${prep.cacheSummary.hitRatePct}%`
-                    : "—"
-                }
-              />
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard
+                  label="Cheat Detect scans"
+                  value={formatReviewsServed(toolCheatScans)}
+                  accent
+                />
+                <StatCard
+                  label="Match predictions"
+                  value={formatReviewsServed(toolPredictorRuns)}
+                />
+                <StatCard
+                  label="Countries (tools)"
+                  value={String(tools?.countryCount ?? 0)}
+                />
+                <StatCard
+                  label="Avg duration"
+                  value={
+                    tools?.avgDurationMs != null
+                      ? formatDuration(tools.avgDurationMs)
+                      : "—"
+                  }
+                />
+              </div>
+              {(legacyH2hCount > 0 || purgeNote) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-chess-border/60 bg-chess-bg/40 px-3 py-2 text-xs">
+                  <span className="text-chess-muted">
+                    {purgeNote ??
+                      `${legacyH2hCount} legacy H2H record${legacyH2hCount === 1 ? "" : "s"} hidden from panel (still stored in backend).`}
+                  </span>
+                  {legacyH2hCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handlePurgeH2h()}
+                      disabled={purgeBusy}
+                      className="rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1 text-[11px] font-semibold text-red-200 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+                    >
+                      {purgeBusy ? "Purging…" : "Purge legacy H2H"}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </AdminSection>
@@ -869,38 +926,40 @@ export default function AdminPage() {
         </AdminSection>
 
         <AdminSection
-          id="h2h-analytics"
-          title="H2H analytics"
-          description="Breakdowns by country, platform, and lookup mode."
+          id="tools-analytics"
+          title="Tools analytics"
+          description="Breakdowns by country, platform, and speed across Cheat Detect & Predictor."
           defaultOpen={false}
           badge={
-            prepCountryRows.length > 0
-              ? `${prepCountryRows.length} countries`
+            toolCountryRows.length > 0
+              ? `${toolCountryRows.length} countries`
               : undefined
           }
         >
-          {!prep || prepLookups === 0 ? (
-            <p className="text-sm text-chess-muted">No H2H lookups yet.</p>
+          {!tools || toolTotalRuns === 0 ? (
+            <p className="text-sm text-chess-muted">
+              No Cheat Detect or Predictor runs logged yet.
+            </p>
           ) : (
             <div className="grid gap-5 lg:grid-cols-2">
               <div>
                 <h3 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-chess-muted">
                   By country
                 </h3>
-                {prepCountryRows.length === 0 ? (
+                {toolCountryRows.length === 0 ? (
                   <p className="text-sm text-chess-muted">No country data yet.</p>
                 ) : (
                   <div className="max-h-[28rem] overflow-y-auto">
                     <div
                       style={{
-                        height: prepCountryChartHeight,
-                        minHeight: prepCountryChartHeight,
+                        height: toolCountryChartHeight,
+                        minHeight: toolCountryChartHeight,
                       }}
                     >
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart
                           layout="vertical"
-                          data={prepCountryRows}
+                          data={toolCountryRows}
                           margin={{ top: 4, right: 12, left: 4, bottom: 4 }}
                         >
                           <XAxis
@@ -952,7 +1011,7 @@ export default function AdminPage() {
                   <h3 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-chess-muted">
                     By platform
                   </h3>
-                  {(prep.byPlatform?.length ?? 0) === 0 ? (
+                  {(tools.byPlatform?.length ?? 0) === 0 ? (
                     <p className="text-sm text-chess-muted">
                       No platform breakdown yet.
                     </p>
@@ -962,11 +1021,11 @@ export default function AdminPage() {
                         <thead>
                           <tr className="border-b border-chess-border/50 text-left text-chess-muted">
                             <th className="py-2 pr-3">Platform</th>
-                            <th className="py-2">Lookups</th>
+                            <th className="py-2">Runs</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {prep.byPlatform?.map((row) => (
+                          {tools.byPlatform?.map((row) => (
                             <tr
                               key={row.platform}
                               className="border-b border-chess-border/30"
@@ -985,30 +1044,23 @@ export default function AdminPage() {
 
                 <div>
                   <h3 className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-chess-muted">
-                    Mode & cache
+                    By speed
                   </h3>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <StatCard
-                      label="Solo"
-                      value={String(prep.modeSummary?.solo ?? 0)}
-                    />
-                    <StatCard
-                      label="Compare"
-                      value={String(prep.modeSummary?.compare ?? 0)}
-                    />
-                    <StatCard
-                      label="Compare skipped"
-                      value={String(prep.modeSummary?.compareSkipped ?? 0)}
-                    />
-                    <StatCard
-                      label="Avg duration"
-                      value={
-                        prep.avgDurationMs != null
-                          ? formatDuration(prep.avgDurationMs)
-                          : "—"
-                      }
-                    />
-                  </div>
+                  {(tools.bySpeed?.length ?? 0) === 0 ? (
+                    <p className="text-sm text-chess-muted">
+                      No speed data yet.
+                    </p>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {tools.bySpeed.map((row) => (
+                        <StatCard
+                          key={row.speed}
+                          label={row.speed}
+                          value={String(row.count)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1016,14 +1068,40 @@ export default function AdminPage() {
         </AdminSection>
 
         <AdminSection
-          id="h2h-recent"
-          title="H2H history"
-          description="Every successful form lookup, newest first."
+          id="tools-recent"
+          title="Tools history"
+          description="Every Cheat Detect scan and Match Predictor run, newest first."
           defaultOpen={false}
-          badge={prepRecentTotal > 0 ? String(prepRecentTotal) : undefined}
+          badge={toolTotalRuns > 0 ? String(toolTotalRuns) : undefined}
         >
-          {!prep || prepRecentTotal === 0 ? (
-            <p className="text-sm text-chess-muted">No H2H lookups yet.</p>
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {(
+              [
+                ["all", `All (${toolTotalRuns})`],
+                ["cheat", `Cheat Detect (${toolCheatScans})`],
+                ["predictor", `Predictor (${toolPredictorRuns})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setToolFilter(key);
+                  setToolRecentPage(0);
+                }}
+                className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  toolFilter === key
+                    ? "border-chess-accent/60 bg-chess-accent/15 text-chess-accent"
+                    : "border-chess-border text-chess-muted hover:bg-chess-hover"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {!tools || toolRecentTotal === 0 ? (
+            <p className="text-sm text-chess-muted">No matching runs yet.</p>
           ) : (
             <>
               <div className="overflow-x-auto rounded-lg border border-chess-border/60">
@@ -1031,32 +1109,43 @@ export default function AdminPage() {
                   <thead>
                     <tr className="bg-chess-bg/40 text-left text-chess-muted">
                       <th className="px-3 py-2">When</th>
-                      <th className="px-3 py-2">Opponent</th>
-                      <th className="px-3 py-2">Mode</th>
-                      <th className="px-3 py-2">You</th>
+                      <th className="px-3 py-2">Tool</th>
+                      <th className="px-3 py-2">Player(s)</th>
+                      <th className="px-3 py-2">Result</th>
+                      <th className="px-3 py-2">Speed / Games</th>
                       <th className="px-3 py-2">Location</th>
-                      <th className="px-3 py-2">Cache</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {prepRecentSlice.map((row, i) => {
-                      const oppUrl = chessProfileUrl(row.platform, row.username);
-                      const selfUrl = chessProfileUrl(
-                        row.self_platform ?? row.platform,
-                        row.self_username
+                    {toolRecentSlice.map((row, i) => {
+                      const aUrl = chessProfileUrl(row.platform, row.username);
+                      const bUrl = chessProfileUrl(
+                        row.platform,
+                        row.opponent_username
                       );
                       return (
                         <tr
-                          key={`${row.looked_up_at}-${i}`}
+                          key={`${row.tool}-${row.created_at}-${i}`}
                           className="border-t border-chess-border/30 hover:bg-chess-hover/20"
                         >
                           <td className="whitespace-nowrap px-3 py-2 text-chess-muted">
-                            {formatWhen(row.looked_up_at)}
+                            {formatWhen(row.created_at)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                                row.tool === "predictor"
+                                  ? "bg-sky-500/15 text-sky-300"
+                                  : "bg-chess-accent/15 text-chess-accent"
+                              }`}
+                            >
+                              {toolBadgeLabel(row.tool)}
+                            </span>
                           </td>
                           <td className="px-3 py-2">
-                            {oppUrl ? (
+                            {aUrl ? (
                               <a
-                                href={oppUrl}
+                                href={aUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="font-medium text-chess-accent hover:underline"
@@ -1066,57 +1155,45 @@ export default function AdminPage() {
                             ) : (
                               <span className="font-medium">{row.username}</span>
                             )}
+                            {row.opponent_username ? (
+                              <>
+                                <span className="text-chess-muted"> vs </span>
+                                {bUrl ? (
+                                  <a
+                                    href={bUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-medium text-chess-accent hover:underline"
+                                  >
+                                    {row.opponent_username}
+                                  </a>
+                                ) : (
+                                  <span className="font-medium">
+                                    {row.opponent_username}
+                                  </span>
+                                )}
+                              </>
+                            ) : null}
                             <div className="text-chess-muted">
                               {platformLabel(row.platform)}
-                              {row.sample_size != null
-                                ? ` · ${row.sample_size} games`
-                                : ""}
                             </div>
                           </td>
+                          <td className="px-3 py-2 tabular-nums text-chess-subtext">
+                            {toolResultLabel(row)}
+                          </td>
                           <td className="px-3 py-2 text-chess-muted">
-                            {prepModeLabel(row)}
+                            {row.speed ? row.speed : "—"}
+                            {row.sample_size != null
+                              ? ` · ${row.sample_size} games`
+                              : ""}
                             {row.duration_ms != null ? (
                               <div className="tabular-nums">
                                 {formatDuration(row.duration_ms)}
                               </div>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2">
-                            {row.self_username ? (
-                              <span>
-                                {selfUrl ? (
-                                  <a
-                                    href={selfUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="font-medium text-chess-accent hover:underline"
-                                  >
-                                    {row.self_username}
-                                  </a>
-                                ) : (
-                                  <span className="font-medium">
-                                    {row.self_username}
-                                  </span>
-                                )}
-                                {row.self_platform ? (
-                                  <span className="text-chess-muted">
-                                    {" "}
-                                    · {platformLabel(row.self_platform)}
-                                  </span>
-                                ) : null}
-                              </span>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
                           <td className="px-3 py-2 text-chess-muted">
                             {locationLabel(row)}
-                          </td>
-                          <td className="px-3 py-2 tabular-nums text-chess-muted">
-                            {prepCacheLabel(row.cache_hit)}
-                            {row.compare && row.self_cache_hit != null
-                              ? ` / ${prepCacheLabel(row.self_cache_hit)}`
-                              : ""}
                           </td>
                         </tr>
                       );
@@ -1124,29 +1201,29 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
-              {prepRecentTotal > RECENT_PAGE_SIZE && (
+              {toolRecentTotal > RECENT_PAGE_SIZE && (
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() =>
-                      setPrepRecentPage((p) => Math.max(0, p - 1))
+                      setToolRecentPage((p) => Math.max(0, p - 1))
                     }
-                    disabled={prepRecentPage <= 0}
+                    disabled={toolRecentPage <= 0}
                     className="rounded-lg border border-chess-border px-3 py-1.5 text-xs font-semibold hover:bg-chess-hover disabled:pointer-events-none disabled:opacity-40"
                   >
                     ← Previous
                   </button>
                   <span className="text-[11px] tabular-nums text-chess-muted">
-                    {prepRecentStart}–{prepRecentEnd} of {prepRecentTotal}
+                    {toolRecentStart}–{toolRecentEnd} of {toolRecentTotal}
                   </span>
                   <button
                     type="button"
                     onClick={() =>
-                      setPrepRecentPage((p) =>
-                        Math.min(prepRecentPageCount - 1, p + 1)
+                      setToolRecentPage((p) =>
+                        Math.min(toolRecentPageCount - 1, p + 1)
                       )
                     }
-                    disabled={prepRecentPage >= prepRecentPageCount - 1}
+                    disabled={toolRecentPage >= toolRecentPageCount - 1}
                     className="rounded-lg border border-chess-border px-3 py-1.5 text-xs font-semibold hover:bg-chess-hover disabled:pointer-events-none disabled:opacity-40"
                   >
                     Next →

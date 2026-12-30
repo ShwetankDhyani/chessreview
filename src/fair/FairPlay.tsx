@@ -7,6 +7,7 @@ import { Signals, GameFiles, Replay, CopySummary } from "./CaseEvidence";
 import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
 import { emitCoffeePitch } from "../utils/coffeePitch";
+import { recordToolEvent } from "../utils/toolStats";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, splitPgns, ImportPaused, type Row } from "./scan";
 import {
@@ -773,13 +774,47 @@ export default function FairPlay() {
         !sample && platform !== "PGN" && limit < 30 && list.length === limit,
       );
 
+      const startedAt = Date.now();
+      let finalRows: Row[] = [];
       await scan(list, user, a.signal, (r, f) => {
-        if (f === 1) R(r);
-        else setTrace(r);
+        if (f === 1) {
+          finalRows = r;
+          R(r);
+        } else {
+          setTrace(r);
+        }
         F(f);
       });
       if (!a.signal.aborted) {
         emitCoffeePitch("cheat");
+        if (!sample) {
+          const ev = evidence(finalRows, platform === "PGN" ? undefined : speed);
+          const rev = comparison(ev);
+          const sc = rev.range?.score ?? null;
+          const verdict =
+            sc == null
+              ? ev.report.heading
+              : sc < 30
+                ? "Looks clean"
+                : sc < 55
+                  ? "Unclear"
+                  : "Engine-like";
+          recordToolEvent({
+            tool: "cheat",
+            username: platform === "PGN" ? "PGN upload" : user,
+            platform:
+              platform === "Lichess"
+                ? "lichess"
+                : platform === "PGN"
+                  ? "pgn"
+                  : "chesscom",
+            speed: platform === "PGN" ? ev.speed ?? null : speed,
+            sampleSize: ev.games.length || list.length,
+            score: sc,
+            verdict,
+            durationMs: Math.max(0, Date.now() - startedAt),
+          });
+        }
       }
     } catch (e) {
       if (e instanceof ImportPaused) {

@@ -36,6 +36,7 @@ function defaultState() {
     events: [],
     prepEvents: [],
     prepLiveCount: 0,
+    toolEvents: [],
     testingMode: false,
   };
 }
@@ -68,6 +69,7 @@ function loadState() {
       liveCount: Number(parsed.liveCount) || 0,
       prepEvents: Array.isArray(parsed.prepEvents) ? parsed.prepEvents : [],
       prepLiveCount: Number(parsed.prepLiveCount) || 0,
+      toolEvents: Array.isArray(parsed.toolEvents) ? parsed.toolEvents : [],
       testingMode: !!parsed.testingMode,
       ...( "homeGamesNewsSlug" in parsed
         ? {
@@ -209,6 +211,107 @@ export function filePrepAdminStats() {
   };
 }
 
+export function fileToolsAdminStats() {
+  const s = loadState();
+  const toolEvents = Array.isArray(s.toolEvents) ? s.toolEvents : [];
+  const prepEvents = Array.isArray(s.prepEvents) ? s.prepEvents : [];
+  const compatTools = prepEvents.filter((e) => {
+    const src = String(e?.source ?? "").toLowerCase();
+    return src === "cheat" || src === "predictor";
+  });
+  const legacyPrepCount = prepEvents.length - compatTools.length;
+  const legacyReviewH2h = (s.events ?? []).filter((e) => {
+    const src = String(e?.source ?? "").toLowerCase();
+    const id = String(e?.run_id ?? "");
+    return (
+      src === "h2h" ||
+      src === "h2h-client" ||
+      src === "h2h-compat" ||
+      id.startsWith("h2h-") ||
+      id.startsWith("h2h:")
+    );
+  }).length;
+  const merged = [...toolEvents, ...compatTools];
+  const countries = countryBreakdown(merged);
+  const platformMap = new Map();
+  const speedMap = new Map();
+  let cheatScans = 0;
+  let predictorRuns = 0;
+  let durSum = 0;
+  let durN = 0;
+  for (const e of merged) {
+    const t = String(e?.tool ?? e?.source ?? "").toLowerCase();
+    if (t === "cheat") cheatScans += 1;
+    else if (t === "predictor") predictorRuns += 1;
+    const plat = e.platform || "unknown";
+    platformMap.set(plat, (platformMap.get(plat) ?? 0) + 1);
+    if (e.speed) speedMap.set(e.speed, (speedMap.get(e.speed) ?? 0) + 1);
+    if (e.duration_ms != null) {
+      durSum += e.duration_ms;
+      durN += 1;
+    }
+  }
+  return {
+    totalRuns: merged.length,
+    cheatScans,
+    predictorRuns,
+    countryCount: countries.length,
+    countries,
+    byPlatform: [...platformMap.entries()]
+      .map(([platform, count]) => ({ platform, count }))
+      .sort((a, b) => b.count - a.count),
+    bySpeed: [...speedMap.entries()]
+      .map(([speed, count]) => ({ speed, count }))
+      .sort((a, b) => b.count - a.count),
+    avgDurationMs: durN ? Math.round(durSum / durN) : null,
+    recent: merged,
+    recentTotal: merged.length,
+    legacyH2hCount: legacyPrepCount + legacyReviewH2h,
+  };
+}
+
+export function fileLogTool(row) {
+  const s = loadState();
+  const event = {
+    ...row,
+    created_at: row.created_at || new Date().toISOString(),
+  };
+  if (!Array.isArray(s.toolEvents)) s.toolEvents = [];
+  s.toolEvents.unshift(event);
+  saveState(s);
+  return { count: s.toolEvents.length };
+}
+
+export function filePurgeH2h() {
+  const s = loadState();
+  const beforeReviews = Array.isArray(s.events) ? s.events.length : 0;
+  const beforePrep = Array.isArray(s.prepEvents) ? s.prepEvents.length : 0;
+  s.events = (s.events ?? []).filter((e) => {
+    const src = String(e?.source ?? "").toLowerCase();
+    const id = String(e?.run_id ?? "");
+    return !(
+      src === "h2h" ||
+      src === "h2h-client" ||
+      src === "h2h-compat" ||
+      id.startsWith("h2h-") ||
+      id.startsWith("h2h:")
+    );
+  });
+  const keptToolPrep = (s.prepEvents ?? []).filter((e) => {
+    const src = String(e?.source ?? "").toLowerCase();
+    return src === "cheat" || src === "predictor";
+  });
+  const removedReviews = beforeReviews - s.events.length;
+  const removedPrep = beforePrep - keptToolPrep.length;
+  s.prepEvents = keptToolPrep;
+  s.prepLiveCount = keptToolPrep.length;
+  if (removedReviews > 0) {
+    s.liveCount = Math.max(0, (Number(s.liveCount) || 0) - removedReviews);
+  }
+  saveState(s);
+  return { removed: removedReviews + removedPrep };
+}
+
 export function fileAdminStats() {
   const s = loadState();
   const events = s.events;
@@ -228,6 +331,7 @@ export function fileAdminStats() {
     recentTotal: events.length,
     savedGames: fileAdminSavedSummary(),
     prep: filePrepAdminStats(),
+    tools: fileToolsAdminStats(),
     tracking: "engine-file",
     testingMode: !!s.testingMode,
   };
@@ -348,6 +452,37 @@ export function handleEngineStatsRequest(req, res, url, { adminSecret, readJsonB
     return true;
   }
 
+  if (url.pathname === "/stats/tool" && req.method === "POST") {
+    void (async () => {
+      try {
+        const body = await readJsonBody(req);
+        const geo = geoFromHeaders(req.headers);
+        const tool = String(body.tool ?? "").toLowerCase();
+        if (tool !== "cheat" && tool !== "predictor") {
+          res.writeHead(400);
+          res.end(JSON.stringify({ error: "Invalid tool" }));
+          return;
+        }
+        const row = {
+          ...body,
+          tool,
+          country_code: body.country_code ?? geo.country_code,
+          region: body.region ?? geo.region,
+          city: body.city ?? geo.city,
+          latitude: body.latitude ?? geo.latitude,
+          longitude: body.longitude ?? geo.longitude,
+        };
+        const result = fileLogTool(row);
+        res.writeHead(200);
+        res.end(JSON.stringify({ ok: true, ...result }));
+      } catch (e) {
+        res.writeHead(400);
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    })();
+    return true;
+  }
+
   if (url.pathname === "/stats/prep" && req.method === "POST") {
     void (async () => {
       try {
@@ -390,6 +525,12 @@ export function handleEngineStatsRequest(req, res, url, { adminSecret, readJsonB
     void (async () => {
       try {
         const body = await readJsonBody(req);
+        if (body?.action === "purge-h2h") {
+          const result = filePurgeH2h();
+          res.writeHead(200);
+          res.end(JSON.stringify({ ok: true, ...result }));
+          return;
+        }
         if (
           body?.action === "site-settings" ||
           typeof body?.testingMode === "boolean" ||
