@@ -49,7 +49,7 @@ export function Strength({ review }: { review: Review }) {
       <div className="meter-ends">
         <span>0 · Clean</span>
         <span>35–60 · Unclear</span>
-        <span>100 · Engine-like</span>
+        <span>100 · Engine</span>
       </div>
       <p className="meter-note">
         <b>{flagged} of {n} games ({percent}%)</b> beat their rating estimate
