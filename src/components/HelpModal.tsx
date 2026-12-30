@@ -47,17 +47,38 @@ export function HelpModal({
         }}
       />
       <div className="glass-sheet relative w-full sm:max-w-md max-h-[85dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-chess-hairline-strong bg-chess-panel shadow-elev-4 p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-6">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <h2 id="help-title" className="text-base font-bold text-chess-text">
-            {readOnlyContact || !showSupport ? "Contact" : "Support"}
-          </h2>
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-chess-accent">
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--cr-accent-bright,#b7e587)]"
+                aria-hidden
+              />
+              ChessReview / {readOnlyContact || !showSupport ? "Contact" : "Support"}
+            </p>
+            <h2
+              id="help-title"
+              className="mt-1.5 text-lg font-extrabold leading-tight tracking-tight text-chess-text"
+            >
+              {readOnlyContact || !showSupport ? (
+                "Say hello"
+              ) : (
+                <>
+                  No ads. No paywall.{" "}
+                  <span className="text-[var(--cr-accent-bright,#b7e587)]">
+                    Just solo dev &amp; Stockfish.
+                  </span>
+                </>
+              )}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={() => {
               hapticSoft();
               onClose();
             }}
-            className="h-8 w-8 flex-shrink-0 rounded-lg text-chess-muted hover:text-chess-text hover:bg-chess-hover"
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-chess-hairline text-chess-muted transition-colors hover:bg-chess-hover hover:text-chess-text"
             aria-label="Close"
           >
             ✕
@@ -66,28 +87,28 @@ export function HelpModal({
 
         {readOnlyContact || !showSupport ? (
           <div className="space-y-3 text-sm text-chess-subtext leading-relaxed">
-            <p>Say hello or share feedback — we read every note.</p>
+            <p>Share feedback or report a bug — I read every note.</p>
             <div className="flex flex-col gap-2 mt-2">
               <a
                 href={SUPPORT_MAILTO}
-                className="group inline-flex w-full items-center gap-2.5 rounded-lg border border-chess-border/50 bg-chess-bg/30 px-3.5 py-2.5 text-sm text-chess-subtext transition-colors hover:border-chess-border hover:bg-chess-bg/45"
+                className="group inline-flex w-full items-center gap-2.5 rounded-xl border border-chess-hairline bg-chess-bg/45 px-3.5 py-2.5 text-sm text-chess-subtext transition-colors hover:border-chess-border-strong hover:bg-chess-hover/60"
               >
                 <span
-                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-chess-surface/60 text-chess-muted"
+                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-chess-surface/80 text-chess-muted"
                   aria-hidden
                 >
                   ✉️
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium">
-                  Email - {SUPPORT_EMAIL}
+                  Email — {SUPPORT_EMAIL}
                 </span>
               </a>
               <a
                 href={CHESSCOM_MESSAGE_URL}
-                className="group inline-flex w-full items-center gap-2.5 rounded-lg border border-chess-border/70 bg-chess-bg/40 px-3.5 py-2.5 text-sm text-chess-subtext transition-colors hover:border-chess-accent/35 hover:bg-chess-accent/[0.06] hover:text-chess-accent"
+                className="group inline-flex w-full items-center gap-2.5 rounded-xl border border-chess-hairline bg-chess-bg/45 px-3.5 py-2.5 text-sm text-chess-subtext transition-colors hover:border-chess-accent/40 hover:bg-chess-accent/10 hover:text-chess-accent"
               >
                 <span
-                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-chess-surface/80 text-chess-muted transition-colors group-hover:text-chess-accent"
+                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-chess-surface/80 text-chess-muted transition-colors group-hover:text-chess-accent"
                   aria-hidden
                 >
                   ♟️
@@ -100,52 +121,47 @@ export function HelpModal({
           </div>
         ) : (
           <div className="space-y-4 text-sm text-chess-subtext leading-relaxed">
-            <div className="space-y-1.5">
-              <p className="text-[17px] font-bold leading-snug tracking-tight text-chess-text">
-                No ads. No paywall. Just one guy &amp; Stockfish.
-              </p>
-              <p className="text-[13px] text-chess-subtext">
-                I’m Shwetank, and I build ChessReview solo — free, unlimited, and
-                without forcing you to sign up.
-              </p>
-            </div>
+            <p className="text-[13px] text-chess-subtext">
+              I’m Shwetank, building ChessReview solo — free, unlimited, and
+              without forcing anyone to sign up.
+            </p>
 
             <div className="rounded-xl border border-chess-hairline bg-chess-bg/55 p-3.5 text-[12px]">
-              <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-chess-muted">
+              <p className="mb-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-chess-muted">
                 Estimated monthly upkeep
               </p>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-chess-subtext">
                     Stockfish engine server
-                    <span className="block text-[10px] text-chess-muted">
+                    <span className="block text-[10.5px] text-chess-muted">
                       6–8 cores · 24 GB RAM (typical cloud cost)
                     </span>
                   </span>
-                  <span className="font-mono text-chess-text whitespace-nowrap">
-                    ~$40–80 / mo
+                  <span className="font-mono text-[12px] text-chess-text whitespace-nowrap">
+                    ~$40–80/mo
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-chess-subtext">
                     Domain, hosting &amp; CDN
-                    <span className="block text-[10px] text-chess-muted">
+                    <span className="block text-[10.5px] text-chess-muted">
                       scales up as traffic spikes
                     </span>
                   </span>
-                  <span className="font-mono text-chess-text whitespace-nowrap">
-                    ~$1–20 / mo
+                  <span className="font-mono text-[12px] text-chess-text whitespace-nowrap">
+                    ~$1–20/mo
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-chess-subtext">
                     Dev time &amp; late-night fixes
-                    <span className="block text-[10px] text-chess-muted">
+                    <span className="block text-[10.5px] text-chess-muted">
                       reviews, Cheat Detect, Predictor
                     </span>
                   </span>
-                  <span className="font-mono text-chess-text whitespace-nowrap">
-                    ~20+ hrs / mo
+                  <span className="font-mono text-[12px] text-chess-text whitespace-nowrap">
+                    ~20+ hrs/mo
                   </span>
                 </div>
                 <div className="my-2 border-t border-chess-hairline" />
@@ -153,37 +169,34 @@ export function HelpModal({
                   <span className="font-semibold text-chess-text">
                     Cost to you
                   </span>
-                  <span className="font-mono font-bold text-chess-accent whitespace-nowrap">
+                  <span className="font-mono font-bold text-[var(--cr-accent-bright,#b7e587)] whitespace-nowrap">
                     $0.00
                   </span>
                 </div>
               </div>
             </div>
 
-            <p className="text-center text-[13px] font-medium text-chess-text">
-              If it was worth it, buy me a coffee. ☕
-            </p>
-
-            <a
-              href={supportHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => hapticSoft()}
-              className="group inline-flex w-full items-center gap-3 rounded-xl border border-chess-accent/40 bg-chess-accent/10 px-3.5 py-3 transition-colors hover:border-chess-accent/65 hover:bg-chess-accent/15"
-            >
-              <span
-                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-chess-accent/30 bg-chess-accent/15 text-chess-accent"
-                aria-hidden
+            <div className="space-y-2">
+              <p className="text-center text-[13px] font-medium text-chess-text">
+                If it was worth it, buy me a coffee.
+              </p>
+              <a
+                href={supportHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => hapticSoft()}
+                className="cr-btn-primary w-full gap-2 py-3 text-sm"
               >
                 <svg
-                  width="18"
-                  height="18"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.9"
+                  strokeWidth="2.1"
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  aria-hidden
                 >
                   <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
                   <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
@@ -191,34 +204,26 @@ export function HelpModal({
                   <line x1="10" y1="2" x2="10" y2="4" />
                   <line x1="14" y1="2" x2="14" y2="4" />
                 </svg>
-              </span>
-              <span className="min-w-0 flex-1 text-left">
-                <span className="block text-[15px] font-bold tracking-tight text-chess-text">
-                  Buy me a coffee
-                </span>
-                <span className="mt-0.5 block text-[11px] font-medium text-chess-muted">
-                  Support on Ko-fi · any amount helps
-                </span>
-              </span>
-              <span
-                className="flex-shrink-0 text-base font-semibold text-chess-accent opacity-75 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all"
-                aria-hidden
+                <span>Buy me a coffee</span>
+                <span aria-hidden>→</span>
+              </a>
+              <p className="text-center font-mono text-[10px] uppercase tracking-[0.12em] text-chess-muted">
+                On Ko-fi · any amount helps
+              </p>
+            </div>
+
+            <div className="border-t border-chess-hairline pt-3 text-center space-y-1">
+              <p className="text-[11px] text-chess-muted leading-snug">
+                Short on cash? Zero pressure — sharing the site or using our gear
+                recommendations also keeps the lights on.
+              </p>
+              <a
+                href={SUPPORT_MAILTO}
+                className="inline-block text-[11px] text-chess-muted hover:text-chess-accent transition-colors"
               >
-                →
-              </span>
-            </a>
-
-            <p className="text-[11px] text-chess-muted text-center leading-snug">
-              Short on cash? Zero pressure — sharing the site or using our gear
-              recommendations also helps keep the lights on.
-            </p>
-
-            <a
-              href={SUPPORT_MAILTO}
-              className="block text-center text-[11px] text-chess-muted hover:text-chess-subtext transition-colors"
-            >
-              Or email — {SUPPORT_EMAIL}
-            </a>
+                {SUPPORT_EMAIL}
+              </a>
+            </div>
           </div>
         )}
       </div>
