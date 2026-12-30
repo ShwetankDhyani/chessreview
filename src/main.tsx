@@ -46,15 +46,15 @@ function RouteLoading({ label }: { label: string }) {
     <div
       aria-busy="true"
       aria-label={`Loading ${label}`}
-      className="grid h-full min-h-[100dvh] place-items-center bg-[#0d1714] px-6 text-center"
+      className="grid h-full min-h-[100dvh] place-items-center bg-chess-bg px-6 text-center"
     >
       <div className="flex flex-col items-center gap-3">
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8eb39d]">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-chess-muted">
           ChessReview
         </span>
-        <p className="text-lg font-bold tracking-tight text-[#eef5f0]">{label}</p>
-        <span className="h-[3px] w-32 overflow-hidden rounded-full bg-[#b7e587]/15">
-          <span className="block h-full w-1/2 animate-pulse rounded-full bg-[#b7e587]" />
+        <p className="text-lg font-bold tracking-tight text-chess-text">{label}</p>
+        <span className="h-[3px] w-32 overflow-hidden rounded-full bg-chess-accent/20">
+          <span className="block h-full w-1/2 animate-pulse rounded-full bg-chess-accent" />
         </span>
       </div>
     </div>

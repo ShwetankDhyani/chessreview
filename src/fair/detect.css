@@ -1,8 +1,8 @@
 .fp {
-  --mint: #beed8c;
+  --mint: var(--cr-accent-bright, #b7e587);
   --gold: #e8c88e;
   --case: #20241f;
-  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --mono: var(--cr-mono, "JetBrains Mono", ui-monospace, monospace);
   max-width: 1110px;
   padding-top: clamp(20px, 4vh, 54px);
 }
@@ -17,7 +17,7 @@
   background:
     radial-gradient(ellipse at 75% 75%, #46613d66, transparent 50%),
     linear-gradient(112deg, #20241e 26%, #17221f);
-  border-radius: 22px;
+  border-radius: var(--cr-radius-hero, 20px);
 }
 .fp .case-cover:before {
   content: "";
