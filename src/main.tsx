@@ -10,6 +10,7 @@ import AboutPage from "./pages/AboutPage";
 import BlogPage from "./pages/BlogPage";
 import BlogPostPage from "./pages/BlogPostPage";
 import PrepPage from "./pages/PrepPage";
+const MatchPredictor = React.lazy(() => import("./predictor/MatchPredictor"));
 import NotFoundPage from "./pages/NotFoundPage";
 import FreeChessGameReviewPage from "./pages/FreeChessGameReviewPage";
 import FreeVsChesscomPage from "./pages/FreeVsChesscomPage";
@@ -56,8 +57,17 @@ function Root() {
               <Route path="/fair-play" element={<Navigate to="/chess-cheat-detection" replace/>}/>
               <Route path="/cheat-detect" element={<Navigate to="/chess-cheat-detection" replace/>}/>
               <Route path="/chess-cheat-detection" element={<React.Suspense fallback={<p className="p-8">Loading Cheat Detect…</p>}><FairPlay /></React.Suspense>} />
-              <Route path="/h2h" element={<PrepPage />} />
-              <Route path="/prep" element={<Navigate to="/h2h" replace />} />
+              <Route
+                path="/h2h"
+                element={
+                  <React.Suspense fallback={<p className="p-8">Loading Predictor…</p>}>
+                    <MatchPredictor />
+                  </React.Suspense>
+                }
+              />
+              <Route path="/predict" element={<Navigate to="/h2h" replace />} />
+              <Route path="/predictor" element={<Navigate to="/h2h" replace />} />
+              <Route path="/prep" element={<PrepPage />} />
               <Route path="/blog" element={<BlogPage />} />
               <Route path="/blog/:slug" element={<BlogPostPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

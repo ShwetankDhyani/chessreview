@@ -83,7 +83,7 @@ export function SiteFooter({ hideOnMobile = false }: { hideOnMobile?: boolean } 
           >
             <NavLink to="/chess-cheat-detection" className={linkClass}>Cheat Detect</NavLink>
             <NavLink to="/h2h" className={linkClass}>
-              H2H
+              Predictor
             </NavLink>
             <NavLink to="/blog" className={linkClass}>
               Blog
