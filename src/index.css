@@ -2434,3 +2434,7 @@ html[data-theme="liquid-glass"] .cr-clippy {
   box-shadow: var(--lg-specular-subtle), 0 14px 32px -12px rgba(0, 0, 0, 0.78) !important;
   backdrop-filter: blur(var(--lg-blur-panel)) saturate(var(--lg-sat));
 }
+
+html[data-theme="liquid-glass"] .cr-toolbox.is-dragging {
+  backdrop-filter: none !important;
+}
