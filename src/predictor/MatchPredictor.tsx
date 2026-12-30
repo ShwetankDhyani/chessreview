@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SiteChrome } from "../components/SiteChrome";
+import { emitCoffeePitch } from "../utils/coffeePitch";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { safeGetItem, safeGetJson } from "../utils/safeStorage";
 import {
@@ -200,6 +201,7 @@ export default function MatchPredictor() {
       ]);
       if (ctrl.signal.aborted) return;
       setPair({ a: snapA, b: snapB });
+      emitCoffeePitch("predictor");
     } catch (e) {
       if (ctrl.signal.aborted) return;
       setError(

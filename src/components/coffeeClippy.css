@@ -1,0 +1,286 @@
+.cr-clippy {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--site-footer, 44px) + 14px + env(safe-area-inset-bottom, 0px));
+  z-index: 55;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 24px));
+  pointer-events: none;
+  animation: cr-clippy-enter 420ms cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+}
+
+.cr-clippy.is-leaving {
+  animation: cr-clippy-exit 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.cr-clippy-bubble {
+  position: relative;
+  pointer-events: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(183, 229, 135, 0.34);
+  background: linear-gradient(180deg, rgba(20, 34, 29, 0.96), rgba(13, 23, 20, 0.98));
+  box-shadow:
+    0 18px 40px -12px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  backdrop-filter: blur(10px);
+  padding: 12px 13px 11px;
+  color: #e8f1eb;
+}
+
+.cr-clippy-bubble::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  bottom: 22px;
+  width: 12px;
+  height: 12px;
+  background: rgba(16, 28, 24, 0.97);
+  border-right: 1px solid rgba(183, 229, 135, 0.34);
+  border-bottom: 1px solid rgba(183, 229, 135, 0.34);
+  transform: rotate(-45deg);
+}
+
+.cr-clippy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.cr-clippy-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #b7e587;
+}
+
+.cr-clippy-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #b7e587;
+  box-shadow: 0 0 8px rgba(183, 229, 135, 0.8);
+}
+
+.cr-clippy-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -4px -5px -4px 0;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: #8ea196;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cr-clippy-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f7f4;
+}
+
+.cr-clippy-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #dce7e0;
+}
+
+.cr-clippy-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+
+.cr-clippy-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  background: #b7e587;
+  color: #102018;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  padding: 6px 11px;
+  text-decoration: none;
+  box-shadow: 0 4px 14px -4px rgba(183, 229, 135, 0.55);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.cr-clippy-cta:hover {
+  background: #c7ee9e;
+  transform: translateY(-1px);
+}
+
+.cr-clippy-cta:active {
+  transform: translateY(0);
+}
+
+.cr-clippy-later {
+  border: 0;
+  background: transparent;
+  color: #8fa397;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 6px;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.cr-clippy-later:hover {
+  color: #dce7e0;
+}
+
+.cr-clippy-mascot {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  width: 72px;
+  height: 82px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.55));
+  animation: cr-clippy-bob 3.2s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+
+.cr-clippy-mascot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cr-clippy-eye {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: cr-clippy-blink 4.6s ease-in-out infinite;
+}
+
+.cr-clippy-steam {
+  animation: cr-clippy-steam 2.4s ease-in-out infinite;
+}
+
+.cr-clippy-steam-2 {
+  animation-delay: 0.7s;
+}
+
+.cr-clippy-wave {
+  transform-origin: 18px 54px;
+  animation: cr-clippy-wave 2.6s ease-in-out 2;
+}
+
+@keyframes cr-clippy-enter {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cr-clippy-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
+@keyframes cr-clippy-bob {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-1.5deg);
+  }
+}
+
+@keyframes cr-clippy-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes cr-clippy-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes cr-clippy-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  75% {
+    transform: rotate(-12deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .cr-clippy {
+    right: 10px;
+    left: 10px;
+    max-width: none;
+    bottom: calc(var(--site-footer, 44px) + 56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cr-clippy-mascot {
+    width: 60px;
+    height: 68px;
+  }
+
+  .cr-clippy-bubble {
+    padding: 10px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-clippy,
+  .cr-clippy.is-leaving,
+  .cr-clippy-mascot,
+  .cr-clippy-eye,
+  .cr-clippy-steam,
+  .cr-clippy-wave {
+    animation: none !important;
+  }
+}

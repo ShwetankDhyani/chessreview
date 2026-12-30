@@ -108,6 +108,7 @@ import { SiteBrandBar } from "./components/SiteBrandBar";
 import { DesktopStudyCompanion } from "./components/affiliate/DesktopStudyCompanion";
 import { h2hLookupPath, pickH2hOpponent } from "./utils/h2hLinks";
 import { clearCachedReviewsForProfile, recordReviewCompletion } from "./utils/reviewCache";
+import { emitCoffeePitch } from "./utils/coffeePitch";
 import { recordReviewCompleted } from "./utils/reviewStats";
 import { createShareLink, shareUrlForId } from "./utils/shareReview";
 import { usePageSeo } from "./hooks/usePageSeo";
@@ -958,6 +959,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
         // Local use signal for home UI (e.g. support appeal after N reviews).
         recordReviewCompletion();
         window.dispatchEvent(new CustomEvent("cr_review_logged"));
+        emitCoffeePitch("review");
 
         if (viewingAway) {
           setParkedResult(result);
