@@ -79,6 +79,10 @@
       "destination": "/api/stats?kind=prep"
     },
     {
+      "source": "/api/stats/tool",
+      "destination": "/api/stats?kind=tool"
+    },
+    {
       "source": "/api/prep-events",
       "destination": "/api/stats?kind=prep"
     },

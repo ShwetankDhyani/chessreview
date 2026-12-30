@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import App from "../App";
 import { TestingModeBanner } from "./TestingModeBanner";
 import { CoffeeClippy } from "./CoffeeClippy";
+import { FloatingToolbox } from "./FloatingToolbox";
 
 /**
  * Keeps the review app mounted when visiting Blog / Privacy / About / Share
@@ -32,6 +33,7 @@ export function UserShell() {
           </div>
         ) : null}
       </div>
+      <FloatingToolbox />
       <CoffeeClippy />
     </>
   );

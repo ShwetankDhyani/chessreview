@@ -100,6 +100,43 @@ export interface PrepAdminStats {
   recentTotal: number;
 }
 
+export interface ToolSpeedStat {
+  speed: string;
+  count: number;
+}
+
+export interface RecentToolEventRow {
+  created_at: string;
+  tool: "cheat" | "predictor";
+  username: string;
+  opponent_username: string | null;
+  platform: string;
+  speed: string | null;
+  sample_size: number | null;
+  score: number | null;
+  verdict: string | null;
+  a_win_pct: number | null;
+  b_win_pct: number | null;
+  duration_ms: number | null;
+  country_code: string | null;
+  region: string | null;
+  city: string | null;
+}
+
+export interface ToolsAdminStats {
+  totalRuns: number;
+  cheatScans: number;
+  predictorRuns: number;
+  countryCount: number;
+  countries: PrepCountryStat[];
+  byPlatform: PrepPlatformStat[];
+  bySpeed: ToolSpeedStat[];
+  avgDurationMs: number | null;
+  recent: RecentToolEventRow[];
+  recentTotal: number;
+  legacyH2hCount: number;
+}
+
 export interface AdminReviewStats extends PublicReviewStats {
   byDepth?: DepthStat[];
   ratingSummary?: {
@@ -111,8 +148,8 @@ export interface AdminReviewStats extends PublicReviewStats {
   recent?: RecentReviewRow[];
   recentTotal?: number;
   savedGames?: SavedGamesSummary;
-  /** H2H / prep lookup analytics (parallel to reviews). */
-  prep?: PrepAdminStats;
+  /** Cheat Detect & Match Predictor analytics (replaces legacy H2H). */
+  tools?: ToolsAdminStats;
 }
 
 /** Public Chess.com / Lichess profile URL for a linked reviewer account. */
@@ -223,6 +260,32 @@ export async function fetchAdminStats(adminKey: string): Promise<AdminReviewStat
     throw new Error("Invalid admin key");
   }
   throw new Error("Could not load admin stats");
+}
+
+export async function purgeLegacyH2h(adminKey: string): Promise<{
+  ok: boolean;
+  removedEngine: number;
+  removedSupabase: number;
+  removedLocal: number;
+  engineSupported: boolean;
+}> {
+  const res = await fetchWithTimeout(
+    "/api/stats/admin",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Key": adminKey.trim(),
+      },
+      body: JSON.stringify({ action: "purge-h2h" }),
+    },
+    15_000
+  );
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || "Failed to purge legacy H2H records");
+  }
+  return res.json();
 }
 
 export interface RecordReviewInput {

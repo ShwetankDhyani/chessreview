@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SiteChrome } from "../components/SiteChrome";
 import { emitCoffeePitch } from "../utils/coffeePitch";
+import { recordToolEvent } from "../utils/toolStats";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { safeGetItem, safeGetJson } from "../utils/safeStorage";
 import {
@@ -194,6 +195,7 @@ export default function MatchPredictor() {
     setPair(null);
     setColorMode("balanced");
     setCopied(false);
+    const startedAt = Date.now();
     try {
       const [snapA, snapB] = await Promise.all([
         fetchPlayerSnapshot(plat, cleanA, spd, ctrl.signal),
@@ -202,6 +204,18 @@ export default function MatchPredictor() {
       if (ctrl.signal.aborted) return;
       setPair({ a: snapA, b: snapB });
       emitCoffeePitch("predictor");
+      const pred = predictMatch(snapA, snapB, "balanced");
+      recordToolEvent({
+        tool: "predictor",
+        username: snapA.displayName,
+        opponentUsername: snapB.displayName,
+        platform: plat,
+        speed: spd,
+        sampleSize: snapA.games.length + snapB.games.length,
+        aWinPct: Math.round(pred.aWin * 10) / 10,
+        bWinPct: Math.round(pred.bWin * 10) / 10,
+        durationMs: Math.max(0, Date.now() - startedAt),
+      });
     } catch (e) {
       if (ctrl.signal.aborted) return;
       setError(

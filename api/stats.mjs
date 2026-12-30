@@ -10,6 +10,11 @@ import {
   normalizePrepLookupPayload,
   recordPrepLookupEvent,
 } from "../server/prepStats.mjs";
+import {
+  normalizeToolPayload,
+  purgeLegacyH2h,
+  recordToolEvent,
+} from "../server/toolStats.mjs";
 
 function adminKey(req) {
   return (
@@ -20,7 +25,13 @@ function adminKey(req) {
 
 function kindOf(req) {
   const raw = String(req.query?.kind ?? "public").toLowerCase();
-  if (raw === "admin" || raw === "timing" || raw === "public" || raw === "prep") {
+  if (
+    raw === "admin" ||
+    raw === "timing" ||
+    raw === "public" ||
+    raw === "prep" ||
+    raw === "tool"
+  ) {
     return raw;
   }
   return "public";
@@ -63,6 +74,18 @@ export default async function handler(req, res) {
       });
     }
 
+    // Cheat Detect / Match Predictor usage ping.
+    if (kind === "tool") {
+      if (req.method !== "POST") {
+        return res.status(405).json({ error: "POST only" });
+      }
+      const body =
+        typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body ?? {};
+      const row = normalizeToolPayload(body, geoFromHeaders(req.headers));
+      const result = await recordToolEvent(row);
+      return res.status(200).json({ ok: true, ...result });
+    }
+
     // Client-side H2H usage ping (mirrors /api/review-events for reviews).
     if (kind === "prep") {
       if (req.method !== "POST") {
@@ -88,6 +111,10 @@ export default async function handler(req, res) {
     if (req.method === "POST") {
       const body =
         typeof req.body === "string" ? JSON.parse(req.body) : req.body ?? {};
+      if (body?.action === "purge-h2h") {
+        const result = await purgeLegacyH2h(key);
+        return res.status(200).json(result);
+      }
       if (
         body?.action === "site-settings" ||
         typeof body?.testingMode === "boolean" ||
