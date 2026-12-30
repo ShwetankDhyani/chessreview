@@ -38,7 +38,7 @@ function Report({
 }) {
   const data = useMemo(() => evidence(rows, source?.speed), [rows, source]);
   const { report: summary, own, score: s, run } = data;
-  const { n, level, heading, flagged, percent, reason } = summary;
+  const { n, heading, flagged, percent, reason } = summary;
   const card = useMemo(() => scorecard(data), [data]);
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
@@ -65,7 +65,7 @@ function Report({
       target?.scrollIntoView({ block: "center" });
     });
   };
-  const limited = level === "limited";
+  const limited = summary.tier === "limited";
   const fairPlay = Object.entries(bans).filter(
     ([, status]) => status === "fair_play",
   );
@@ -108,14 +108,14 @@ function Report({
           </small>
           <h2>{limited ? heading : card.headline}</h2>
           {limited ? (
-            <p>
-              {n === 0
-                ? "We couldn’t rate the play. We need games with the player’s rating and at least ten moves to check."
-                : n +
-                  " " +
-                  (n === 1 ? "game qualified. " : "games qualified. ") +
-                  reason}
-            </p>
+            <>
+              <p>{reason}</p>
+              <p>
+                To get a read: paste up to thirty finished games as PGN, scan a
+                longer game history, or try another time control — short games
+                and quick finishes leave little to check.
+              </p>
+            </>
           ) : (
             <>
               <p>{card.verdict}</p>
@@ -226,8 +226,9 @@ function Report({
         </summary>
         <p className="case-counts">
           We found moves to check in {ids.length} of {received}{" "}
-          {received === 1 ? "game" : "games"}. {n} qualified for comparison with
-          opponents within 150 rating points. We leave out duplicates and games
+          {received === 1 ? "game" : "games"}. {n} games with{" "}
+          {summary.decisions} moves in total carried enough decisions to
+          measure against the rating bar. We leave out duplicates and games
           without usable positions.
         </p>
         <Signals data={data} />
@@ -715,12 +716,14 @@ export default function FairPlay() {
                 gives up the equivalent of at least one pawn.
               </p>
               <p>
-                We need at least five qualifying games with ten or more
+                A full verdict needs five qualifying games with ten or more
                 checkable moves each, three different opponents and 120 moves
-                in total. The report grades what stood out — accuracy, engine
-                agreement, mistakes, consistency, streaks, timing and games
-                above the bar — and lists each signal that fired with its own
-                numbers, so no two reports need to read the same.
+                in total. Three games, two opponents and 60 moves still get a
+                labeled first read. Below that we say exactly what the sample
+                was missing. The report grades what stood out — accuracy,
+                engine agreement, mistakes, consistency, streaks, timing and
+                games above the bar — and lists each signal that fired with its
+                own numbers, so no two reports need to read the same.
               </p>
               <p>
                 After a scan we also check every opponent’s public account

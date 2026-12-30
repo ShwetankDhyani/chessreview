@@ -76,6 +76,14 @@ it("reports every fired signal with its own concrete numbers", () => {
   const accuracy = card.findings.find((f) => f.key === "accuracy");
   expect(accuracy?.text).toContain("points above the");
 });
+it("labels a thin sample as a first read", () => {
+  // Four games, 96 decisions: below the full bar, above a first read.
+  const thin = scorecard(evidence(sample([true, true, true, false])));
+  expect(thin.headline).toContain("First read");
+  expect(thin.verdict).toContain("thin sample");
+  const full = scorecard(evidence(sample([true, true, true, true, false])));
+  expect(full.headline).not.toContain("First read");
+});
 it("keeps timing and streak signals out of quiet reports", () => {
   const card = scorecard(evidence(sample([false, false, false, false, false])));
   expect(card.findings.map((f) => f.key)).not.toContain("streak");

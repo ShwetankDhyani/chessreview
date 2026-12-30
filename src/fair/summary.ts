@@ -70,17 +70,24 @@ export function summarize(rows: Row[], speed = "blitz") {
   const distinct = new Set(qualified.map((g) => g.opponent.toLowerCase())).size;
   const decisions = qualified.reduce((sum, g) => sum + g.own.moves, 0);
   const otherDecisions = qualified.reduce((sum, g) => sum + g.other.moves, 0);
-  const enough =
-    n >= 5 && distinct >= 3 && decisions >= 120;
+  const enough = n >= 5 && distinct >= 3 && decisions >= 120;
+  // A first read needs less than a full verdict, but it still needs something
+  // to read. Below that, say exactly what was missing instead of shrugging.
+  const tier = enough
+    ? "full"
+    : n >= 3 && distinct >= 2 && decisions >= 60
+      ? "thin"
+      : "limited";
   const flagged = qualified.filter((g) => g.standout).length;
   const percent = n ? Math.round((100 * flagged) / n) : null;
-  const level = !enough
-    ? "limited"
-    : flagged * 5 >= 4 * n
-      ? "review"
-      : flagged * 2 >= n
-        ? "mixed"
-        : "none";
+  const level =
+    tier === "limited"
+      ? "limited"
+      : flagged * 5 >= 4 * n
+        ? "review"
+        : flagged * 2 >= n
+          ? "mixed"
+          : "none";
   const heading = {
     limited: "Too little evidence to tell",
     review: "A repeated pattern worth reviewing",
@@ -88,12 +95,20 @@ export function summarize(rows: Row[], speed = "blitz") {
     none: "No consistent pattern stood out",
   }[level];
   const reason = !games.some((g) => g.rating)
-    ? "We need games that include the player's rating in their headers."
-    : n < 5
-      ? "We need at least five games with ten or more checkable moves each and a rating."
-      : distinct < 3
-        ? "We need games against at least three different opponents."
-        : "We need at least 120 checkable moves in total.";
+    ? "None of these games include the player's rating, which sets the bar we measure against."
+    : games.length === 0
+      ? "No games with usable moves were found in this sample."
+      : n === 0
+        ? "Of " +
+          games.length +
+          " games scanned, none reached ten checkable moves once openings, forced moves and one-sided positions were set aside."
+        : "Only " +
+          n +
+          " of " +
+          games.length +
+          " games and " +
+          decisions +
+          " moves survived the filters — we need at least 3 games and 60 moves for even a first read. Short games and one-sided positions leave little to check.";
   // The rating whose fair bar best matches the quality of the checked play.
   const ownRows = rows.filter((r) => !r.peer);
   const measured = accuracy(ownRows);
@@ -108,6 +123,7 @@ export function summarize(rows: Row[], speed = "blitz") {
     flagged,
     percent,
     level,
+    tier,
     heading,
     reason,
     measured,

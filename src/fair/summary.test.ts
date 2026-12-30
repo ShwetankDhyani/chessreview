@@ -49,7 +49,7 @@ it("sets a fair bar per rating and time control", () => {
   expect(playedLikeRating(78.25)).toBe(1500);
 });
 it("requires enough rated games, moves and different opponents", () => {
-  expect(summarize(sample([true, true, true, true])).level).toBe("limited");
+  expect(summarize(sample([true, true])).level).toBe("limited");
   expect(
     summarize(
       sample([true, true, true, true, true]).map((r) => ({ ...r, opponent: "Same" })),
@@ -58,9 +58,22 @@ it("requires enough rated games, moves and different opponents", () => {
   expect(summarize(sample(Array(5).fill(true)).map((r) => ({ ...r, rating: null }))).level).toBe(
     "limited",
   );
+});
+it("gives a thin sample a labeled first read instead of nothing", () => {
+  // Four qualifying games, 96 decisions: below the full bar, above a first read.
+  const four = summarize(sample([true, true, true, false]));
+  expect(four.tier).toBe("thin");
+  expect(four.level).toBe("mixed");
   // Five qualifying games but only 100 decisions in total.
+  const short = summarize(
+    [true, true, true, true, true].flatMap((good, g) => game(g, good, 20)),
+  );
+  expect(short.tier).toBe("thin");
+  expect(short.level).toBe("review");
+  // Below even a first read: two games, or three short ones.
+  expect(summarize(sample([true, false])).tier).toBe("limited");
   expect(
-    summarize([true, true, true, true, true].flatMap((good, g) => game(g, good, 20))).level,
+    summarize([true, true, true].flatMap((good, g) => game(g, good, 15))).tier,
   ).toBe("limited");
 });
 it("flags games that clear the player's own rating bar", () => {
