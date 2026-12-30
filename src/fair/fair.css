@@ -460,6 +460,9 @@
   font-size: 13px;
   color: #b5aa99;
 }
+.case-player-ban {
+  margin: 0 0 4px;
+}
 .fp-facts {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

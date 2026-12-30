@@ -7,7 +7,7 @@ import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, type Row } from "./scan";
-import { opponentStatus } from "./status";
+import { accountStatus, opponentStatus } from "./status";
 import { scorecard } from "./scorecard";
 import "./fair.css";
 import Detective from "./Detective";
@@ -27,6 +27,7 @@ function Report({
   onReset,
   expand,
   bans,
+  playerBan,
 }: {
   source?: Source;
   received: number;
@@ -35,6 +36,7 @@ function Report({
   onReset: () => void;
   expand?: () => void;
   bans: Record<string, string>;
+  playerBan: string | null;
 }) {
   const data = useMemo(() => evidence(rows, source?.speed), [rows, source]);
   const { report: summary, own, score: s, run } = data;
@@ -100,6 +102,25 @@ function Report({
           </button>
         </div>{" "}
       </div>
+      {playerBan && (
+        <div className="case-bans case-player-ban">
+          {playerBan === "fair_play" ? (
+            <>
+              <b>
+                ⚑ {source?.platform || "The platform"} closed this player’s
+                account for fair-play violations
+              </b>
+              <span>
+                The platform’s own investigation led to that closure. It
+                doesn’t tell us which games or time controls were affected, so
+                judge each game on its own evidence below.
+              </span>
+            </>
+          ) : (
+            <b>⚑ This player’s account is closed on the platform</b>
+          )}
+        </div>
+      )}
       <div className="fp-answer" data-level={limited ? "limited" : card.level}>
         <div>
           <small>
@@ -423,6 +444,7 @@ export default function FairPlay() {
   const [received, setReceived] = useState(0);
   const [source, setSource] = useState<Source>();
   const [bans, setBans] = useState<Record<string, string>>({});
+  const [playerBan, setPlayerBan] = useState<string | null>(null);
   const [canExpand, setCanExpand] = useState(false);
   const [busy, B] = useState(false),
     [progress, F] = useState(0),
@@ -439,6 +461,7 @@ export default function FairPlay() {
     const user = sample ? "Morphy" : name.trim();
     setTrace([]);
     setBans({});
+    setPlayerBan(null);
     B(true);
     E("");
     F(0);
@@ -502,6 +525,12 @@ export default function FairPlay() {
                 .catch(() => {});
           })
           .catch(() => {});
+      // The player's own account status is the single most decisive public
+      // fact about them — check it automatically, not behind a button.
+      if (!a.signal.aborted)
+        accountStatus(platform, user, a.signal).then((status) => {
+          if (!a.signal.aborted && status) setPlayerBan(status);
+        });
       }
     } catch (e) {
       R([]);
@@ -684,6 +713,7 @@ export default function FairPlay() {
             rows={rows}
             title={title}
             bans={bans}
+            playerBan={playerBan}
             onReset={() => {
               R([]);
               requestAnimationFrame(() =>
