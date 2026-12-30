@@ -38,3 +38,47 @@ for (const platform of ["Chess.com", "Lichess"])
       await games("Ada", platform, "blitz", 1, new AbortController().signal),
     ).toHaveLength(1);
   });
+
+it("reuses an import when expanding a check and honors cancellation", async () => {
+  const fetcher = vi.fn(
+    async () => new Response(JSON.stringify(Array(10).fill({ pgn }))),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const a = new AbortController();
+  expect(await games("Bob", "Lichess", "rapid", 1, a.signal)).toHaveLength(1);
+  expect(await games("bob", "Lichess", "rapid", 10, a.signal)).toHaveLength(10);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  a.abort();
+  await expect(
+    games("bob", "Lichess", "rapid", 10, a.signal),
+  ).rejects.toThrow();
+});
+it("excludes known book moves beyond move eight and unrated peers", () => {
+  const line = [
+    "e4",
+    "e5",
+    "Nf3",
+    "d6",
+    "d4",
+    "Bg4",
+    "dxe5",
+    "Bxf3",
+    "Qxf3",
+    "dxe5",
+    "Bc4",
+    "Nf6",
+    "Qb3",
+    "Qe7",
+    "Nc3",
+    "c6",
+    "Bg5",
+  ];
+  expect(
+    positions(pgn, "Ada", [{ eco: "C41", name: "Test", moves: line }]).map(
+      (r) => r.move,
+    ),
+  ).toEqual(["9… b5"]);
+  expect(
+    positions(pgn.replace("1600", "0").replace("1650", "0"), "Ada"),
+  ).toHaveLength(1);
+});

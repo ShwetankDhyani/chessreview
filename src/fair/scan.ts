@@ -1,3 +1,8 @@
+import {
+  loadOpeningEco,
+  matchOpeningEco,
+  type OpeningEcoEntry,
+} from "../utils/openingEcoLookup";
 import { Chess } from "chess.js";
 export type Game = { pgn: string; url: string };
 export type Row = {
@@ -12,6 +17,9 @@ export type Row = {
   fen: string;
   url: string;
 };
+// The endpoint already returns up to ten games. Expanding a report should
+// not trigger a second import, even when the browser cache is disabled.
+let recent: { query: string; expires: number; games: Game[] } | undefined;
 export async function games(
   name: string,
   platform: string,
@@ -24,6 +32,10 @@ export async function games(
     platform,
     speed,
   });
+  signal.throwIfAborted();
+  const query = params.toString();
+  if (recent?.query === query && recent.expires > Date.now())
+    return recent.games.slice(0, count);
   const r = await fetch("/api/game-import?" + params, { signal });
   if (!r.ok)
     throw Error(
@@ -33,9 +45,15 @@ export async function games(
           ? "No public games found. Check the username and platform."
           : "Platform unavailable. Retry later or paste a PGN.",
     );
-  return (await r.json()).slice(0, count);
+  const list: Game[] = await r.json();
+  recent = { query, expires: Date.now() + 120000, games: list };
+  return list.slice(0, count);
 }
-export function positions(pgn: string, name: string) {
+export function positions(
+  pgn: string,
+  name: string,
+  book: OpeningEcoEntry[] = [],
+) {
   const chess = new Chess();
   chess.loadPgn(pgn);
   const h = chess.getHeaders();
@@ -45,46 +63,56 @@ export function positions(pgn: string, name: string) {
     !["1-0", "0-1", "1/2-1/2"].includes(h.Result)
   )
     return [];
-  const opponent = white ? h.Black : h.White;
-  const similar = Math.abs(Number(h.WhiteElo) - Number(h.BlackElo)) <= 150;
+  const opponent = (white ? h.Black : h.White) || "Unknown";
+  const similar =
+    Number(h.WhiteElo) > 0 &&
+    Number(h.BlackElo) > 0 &&
+    Math.abs(Number(h.WhiteElo) - Number(h.BlackElo)) <= 150;
   const tc = /^\d+(?:\+(\d+))?$/.exec(h.TimeControl);
   const comments = new Map(chess.getComments().map((c) => [c.fen, c.comment]));
   const last: Record<string, number | undefined> = {};
-  return chess
-    .history({ verbose: true })
-    .slice(0, 100)
-    .flatMap((m, i) => {
-      const clock = comments
-        .get(m.after)
-        ?.match(/\[%clk (\d+):(\d+):([\d.]+)\]/);
-      const left = clock
-        ? +clock[1] * 3600 + +clock[2] * 60 + +clock[3]
-        : undefined;
-      const prev = last[m.color];
-      last[m.color] = left;
-      const elapsed =
-        tc && left != null && prev != null
-          ? prev + Number(tc[1] || 0) - left
-          : null;
-      const peer = (m.color === "w") !== white;
-      if (
-        i < 16 ||
-        (peer && !similar) ||
-        new Chess(m.before).moves().length < 2
-      )
-        return [];
-      return [
-        {
-          peer,
-          opponent,
-          fen: m.before,
-          after: m.after,
-          uci: m.from + m.to + (m.promotion || ""),
-          move: Math.floor(i / 2) + 1 + (m.color === "w" ? ". " : "… ") + m.san,
-          seconds: elapsed != null && elapsed >= 0 ? elapsed : null,
-        },
-      ];
-    });
+  const history = chess.history({ verbose: true }).slice(0, 100);
+  const opening = Math.max(
+    16,
+    matchOpeningEco(
+      history.map((m) => m.san),
+      book,
+    )?.plyCount ?? 0,
+  );
+  const visited = new Set<string>();
+  return history.flatMap((m, i) => {
+    const clock = comments.get(m.after)?.match(/\[%clk (\d+):(\d+):([\d.]+)\]/);
+    const left = clock
+      ? +clock[1] * 3600 + +clock[2] * 60 + +clock[3]
+      : undefined;
+    const prev = last[m.color];
+    last[m.color] = left;
+    const elapsed =
+      tc && left != null && prev != null
+        ? prev + Number(tc[1] || 0) - left
+        : null;
+    const peer = (m.color === "w") !== white;
+    const pos = m.before.split(" ").slice(0, 4).join(" ");
+    if (visited.has(pos)) return [];
+    visited.add(pos);
+    if (
+      i < opening ||
+      (peer && !similar) ||
+      new Chess(m.before).moves().length < 2
+    )
+      return [];
+    return [
+      {
+        peer,
+        opponent,
+        fen: m.before,
+        after: m.after,
+        uci: m.from + m.to + (m.promotion || ""),
+        move: Math.floor(i / 2) + 1 + (m.color === "w" ? ". " : "… ") + m.san,
+        seconds: elapsed != null && elapsed >= 0 ? elapsed : null,
+      },
+    ];
+  });
 }
 export function stats(rows: Row[]) {
   const n = rows.length;
@@ -113,32 +141,16 @@ export function stats(rows: Row[]) {
     clocks: times.length,
   };
 }
-export async function scan(
-  list: Game[],
-  name: string,
-  signal: AbortSignal,
-  update: (rows: Row[], progress: number) => void,
-) {
-  const tasks = list.flatMap(({ pgn, url }, game) => {
-    try {
-      return positions(pgn, name).map((t) => ({ ...t, url, game }));
-    } catch {
-      return [];
-    }
-  });
-  if (!tasks.length)
-    throw Error(
-      "No eligible decisions. Try another time control or a larger sample.",
-    );
-  signal.throwIfAborted();
-  const worker = new Worker("/stockfish.js");
-  function evaluate(fen: string) {
+// This tab only. Never persist pasted games or send positions to an engine API.
+type Result = Omit<Row, "game" | "url">;
+const completed = new Map<string, { id: string; rows: Result[] }>();
+function engine(worker: Worker, signal: AbortSignal) {
+  return function evaluate(fen: string) {
+    signal.throwIfAborted();
     return new Promise<{ score: number; best: string }>((resolve, reject) => {
       const fail = () => {
         cleanup();
-        reject(
-          Error("Local engine interrupted. Please retry in a current browser."),
-        );
+        reject(Error("The local engine stopped. Try a smaller scan."));
       };
       const timer = setTimeout(fail, 20000);
       function cleanup() {
@@ -160,30 +172,124 @@ export async function scan(
       worker.postMessage("position fen " + fen);
       worker.postMessage("go depth 8");
     });
+  };
+}
+
+export async function scan(
+  list: Game[],
+  name: string,
+  signal: AbortSignal,
+  update: (rows: Row[], progress: number) => void,
+) {
+  signal.throwIfAborted();
+  const book = await loadOpeningEco();
+  const seen = new Set<string>();
+  const results: Row[][] = [];
+  const tasks: {
+    moves: ReturnType<typeof positions>;
+    key: string;
+    id: string;
+    game: number;
+    url: string;
+  }[] = [];
+  for (const { pgn, url } of list) {
+    signal.throwIfAborted();
+    const key = name.toLowerCase() + "\n" + pgn;
+    const cached = completed.get(key);
+    if (cached) {
+      if (!seen.has(cached.id)) {
+        seen.add(cached.id);
+        const game = results.length;
+        results.push(cached.rows.map((row) => ({ ...row, game, url })));
+      }
+      continue;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    let moves;
+    try {
+      moves = positions(pgn, name, book);
+    } catch {
+      continue;
+    }
+    if (!moves.length) continue;
+    const id = moves.map((t) => t.uci).join(" ") + moves[0].fen;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const game = results.length;
+    results.push([]);
+    tasks.push({ moves, key, game, url, id });
   }
-  try {
+  const total = tasks.reduce((n, t) => n + t.moves.length, 0);
+  let finished = 0,
+    cursor = 0;
+  const workers: Worker[] = [];
+  const lanes = Math.min(
+    tasks.length,
+    Math.max(
+      1,
+      Math.min(3, Math.floor((navigator.hardwareConcurrency || 2) / 2)),
+    ),
+  );
+  const run = async () => {
+    const worker = new Worker(
+      typeof WebAssembly === "object"
+        ? "/fair-engine/stockfish.wasm.js"
+        : "/stockfish.js",
+    );
+    workers.push(worker);
+    const evaluate = engine(worker, signal);
     worker.postMessage("uci");
     worker.postMessage("setoption name Hash value 16");
-    const rows: Row[] = [];
-    for (const [i, t] of tasks.entries()) {
-      signal.throwIfAborted();
-      const { score, best } = await evaluate(t.fen);
-      if (Math.abs(score) < 400) {
-        const match = t.uci === best;
-        const loss = match
-          ? 0
-          : Math.max(
-              0,
-              Math.min(1000, score + (await evaluate(t.after)).score),
-            );
-        rows.push({ ...t, best: new Chess(t.fen).move(best).san, match, loss });
+    while (cursor < tasks.length) {
+      const { moves, game, key, url, id } = tasks[cursor++];
+      // A clean hash at each game boundary keeps results independent of worker order.
+      worker.postMessage("ucinewgame");
+      const rows: Result[] = [];
+      let previous: { fen: string; score: number; best: string } | undefined;
+      for (const t of moves) {
+        signal.throwIfAborted();
+        const { score, best }: { score: number; best: string } =
+          previous && previous.fen === t.fen ? previous : await evaluate(t.fen);
+        previous = undefined;
+        if (Math.abs(score) < 400) {
+          const match = t.uci === best;
+          let loss = 0;
+          if (!match) {
+            previous = { fen: t.after, ...(await evaluate(t.after)) };
+            loss = Math.max(0, Math.min(1000, score + previous.score));
+          }
+          const row = {
+            peer: t.peer,
+            opponent: t.opponent,
+            fen: t.fen,
+            move: t.move,
+            seconds: t.seconds,
+            best: new Chess(t.fen).move(best).san,
+            match,
+            loss,
+          };
+          rows.push(row);
+          results[game].push({ ...row, game, url });
+        }
+        finished++;
+        if (finished < total && (finished === 1 || finished % 5 === 0))
+          update([], finished / total);
       }
-      if (i % 4 === 0 || i === tasks.length - 1)
-        update([...rows], (i + 1) / tasks.length);
+      if (completed.size >= 30)
+        completed.delete(completed.keys().next().value!);
+      completed.set(key, { id, rows });
     }
+  };
+  try {
+    await Promise.all(Array.from({ length: lanes }, run));
+    signal.throwIfAborted();
+    const rows = results.flat();
     if (!rows.some((r) => !r.peer))
-      throw Error("No balanced positions found for this player.");
+      throw Error(
+        "No close positions found. Check the player name and try more completed games.",
+      );
+    update(rows, 1);
   } finally {
-    worker.terminate();
+    for (const w of workers) w.terminate();
   }
 }
