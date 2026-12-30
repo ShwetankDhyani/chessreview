@@ -116,20 +116,25 @@ export function HelpModal({
               </p>
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-chess-subtext">Domain &amp; DNS</span>
+                  <span className="text-chess-subtext">
+                    Stockfish engine server
+                    <span className="block text-[10px] text-chess-muted">
+                      6–8 cores · 24 GB RAM (typical cloud cost)
+                    </span>
+                  </span>
                   <span className="font-mono text-chess-text whitespace-nowrap">
-                    ~$1–2 / mo
+                    ~$40–80 / mo
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-chess-subtext">
-                    Hosting, API &amp; storage
+                    Domain, hosting &amp; CDN
                     <span className="block text-[10px] text-chess-muted">
                       scales up as traffic spikes
                     </span>
                   </span>
                   <span className="font-mono text-chess-text whitespace-nowrap">
-                    ~$0–25 / mo
+                    ~$1–20 / mo
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
