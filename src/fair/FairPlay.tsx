@@ -1,3 +1,4 @@
+import Console from "./Console";
 import { Account, type Source } from "./Account";
 import { detectSeo, faq } from "./discovery";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -156,34 +157,11 @@ function Report({
           : "The percentage counts games where the player stood out."}{" "}
         It can’t tell you the chance they cheated.
       </div>
-      <div className="fp-facts">
-        <div>
-          <b>
-            {summary.own.matches} of {s.n} moves
-          </b>
-          matched the computer’s first choice.
-        </div>
-        <div>
-          <b>
-            {summary.own.mistakes} big{" "}
-            {summary.own.mistakes === 1 ? "mistake" : "mistakes"}
-          </b>
-          {summary.own.mistakes
-            ? "Each one gave up at least a pawn’s worth of advantage."
-            : "No move we checked gave up a full pawn’s worth of advantage."}
-        </div>
-        <div>
-          {s.clocks ? (
-            <>
-              <b>{s.time} per move</b>was the typical thinking time across{" "}
-              {s.clocks} timed moves.
-            </>
-          ) : (
-            <>
-              <b>No clock data</b>We couldn’t check how long the player thought.
-            </>
-          )}
-        </div>
+      <Console rows={own} open={replay} />
+      <div className="lab-strip">
+        <span>{summary.own.matches} best moves</span>
+        <span>{summary.own.mistakes} big mistakes</span>
+        <span>{s.clocks ? s.time + " median time" : "No clock data"}</span>
       </div>
       <details className="fp-signals">
         <summary>
@@ -383,6 +361,7 @@ export default function FairPlay() {
     [speed, S] = useState("blitz"),
     [count, C] = useState(20),
     [pgn, T] = useState("");
+  const [trace, setTrace] = useState<Row[]>([]);
   const [received, setReceived] = useState(0);
   const [source, setSource] = useState<Source>();
   const [canExpand, setCanExpand] = useState(false);
@@ -399,6 +378,7 @@ export default function FairPlay() {
     const a = new AbortController();
     ref.current = a;
     const user = sample ? "Morphy" : name.trim();
+    setTrace([]);
     B(true);
     E("");
     F(0);
@@ -432,6 +412,7 @@ export default function FairPlay() {
       );
       await scan(list, user, a.signal, (r, f) => {
         if (f === 1) R(r);
+        else setTrace(r);
         F(f);
       });
     } catch (e) {
@@ -450,6 +431,13 @@ export default function FairPlay() {
   return (
     <SiteChrome title="Cheat Detect">
       <main className="fp">
+        <div className="lab-nav">
+          <span>▣ &nbsp; CHESSREVIEW &nbsp; / &nbsp; INVESTIGATIONS</span>
+          <i />
+          <span>
+            {busy ? "SCANNING" : finished ? "REPORT READY" : "● SYSTEM READY"}
+          </span>
+        </div>
         {!finished && (
           <>
             <header className={"case-cover" + (busy ? " running" : "")}>
@@ -496,6 +484,7 @@ export default function FairPlay() {
               </div>
               <Detective />
             </header>
+            {busy && <Console rows={trace} live />}
             {!busy && (
               <>
                 {" "}
@@ -595,35 +584,7 @@ export default function FairPlay() {
                   </div>
                   {error && <p role="alert">{error}</p>}
                 </form>
-                <div className="case-intro">
-                  <div>
-                    <b>
-                      <span>01</span>Check the moves
-                    </b>
-                    <p>
-                      Stockfish tests three choices in each position, skipping
-                      openings and obvious replies.
-                    </p>
-                  </div>
-                  <div>
-                    <b>
-                      <span>02</span>Look for patterns
-                    </b>
-                    <p>
-                      Compare similar opponents, time on the clock and mistakes
-                      across games.
-                    </p>
-                  </div>
-                  <div>
-                    <b>
-                      <span>03</span>Review the evidence
-                    </b>
-                    <p>
-                      Replay the moves behind the result. A strong game alone
-                      can’t prove cheating.
-                    </p>
-                  </div>
-                </div>
+                <Console />
               </>
             )}
           </>

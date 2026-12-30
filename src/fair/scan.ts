@@ -318,7 +318,10 @@ export async function scan(
         }
         finished++;
         if (finished < total && (finished === 1 || finished % 5 === 0))
-          update([], finished / total);
+          update(
+            results.flat().filter((r) => !r.peer),
+            finished / total,
+          );
       }
       if (completed.size >= 50)
         completed.delete(completed.keys().next().value!);
