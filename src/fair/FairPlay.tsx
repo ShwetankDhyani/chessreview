@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Signals, GameFiles, Replay, CopySummary } from "./CaseEvidence";
 import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
+import { emitCoffeePitch } from "../utils/coffeePitch";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { games, scan, splitPgns, ImportPaused, type Row } from "./scan";
 import {
@@ -777,6 +778,9 @@ export default function FairPlay() {
         else setTrace(r);
         F(f);
       });
+      if (!a.signal.aborted) {
+        emitCoffeePitch("cheat");
+      }
     } catch (e) {
       if (e instanceof ImportPaused) {
         setNow(Date.now());
