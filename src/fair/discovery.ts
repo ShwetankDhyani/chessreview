@@ -8,7 +8,11 @@ export const faq = [
   ],
   [
     "Does high chess accuracy mean someone cheated?",
-    "No. Familiar openings, direct threats and mistakes by an opponent can make the best move easy to find. Cheat Detect compares move quality against the fair bar for the player's own rating and looks for repeated, wide gaps. Only the platform can investigate activity outside the board.",
+    "No. Familiar openings, direct threats and mistakes by an opponent can make the best move easy to find. Cheat Detect compares move quality against estimates for the player's rating and looks for repeated, wide gaps. Only the platform can investigate activity outside the board.",
+  ],
+  [
+    "What does the 0–100 signal score mean?",
+    "It shows how strongly the checked moves meet seven review criteria. We leave out one game at a time to show how much the score changes. A platform closure is reported separately. The score cannot tell you the probability of cheating.",
   ],
   [
     "What does an engine match mean?",

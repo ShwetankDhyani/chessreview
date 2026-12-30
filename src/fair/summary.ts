@@ -1,10 +1,5 @@
-import { stats, type Row } from "./scan";
-import {
-  accuracy,
-  agreement,
-  expected,
-  playedLikeRating,
-} from "./benchmarks";
+import { type Row } from "./scan";
+import { accuracy, agreement, expected, playedLikeRating } from "./benchmarks";
 
 // A descriptive, rating-calibrated comparison of measured play quality
 // against the fair bar for the player's own rating. These rules are not a
@@ -23,9 +18,7 @@ function count(side: Row[]) {
 function median(values: number[]) {
   if (!values.length) return null;
   const s = [...values].sort((a, b) => a - b);
-  return (
-    (s[Math.floor((s.length - 1) / 2)] + s[Math.floor(s.length / 2)]) / 2
-  );
+  return (s[Math.floor((s.length - 1) / 2)] + s[Math.floor(s.length / 2)]) / 2;
 }
 
 export function summarize(rows: Row[], speed = "blitz") {
@@ -100,14 +93,12 @@ export function summarize(rows: Row[], speed = "blitz") {
   // The limited message is a diagnosis of an unmeasurable sample; what to
   // do about it lives in the UI. Any tier that can be measured gets no
   // reason — it gets a verdict instead.
-  const reason = !games.some((g) => g.rating)
-    ? "None of these games include the player's rating, which sets the bar we measure against."
-    : games.length === 0
-      ? "No games with usable moves were found in this sample."
-      : n === 0
-        ? "Of " +
-          games.length +
-          " games scanned, none reached ten checkable moves once openings, forced moves and one-sided positions were set aside — there was nothing measurable to read."
+  const reason = !games.length
+    ? "No games had usable moves."
+    : !games.some((g) => g.rating)
+      ? "We need the player’s rating in the game record to compare these moves."
+      : !n
+        ? "We need at least ten checked moves in one game with a player rating. Try a longer game or add more games."
         : "";
   // The rating whose fair bar best matches the quality of the checked play.
   const ownRows = rows.filter((r) => !r.peer);

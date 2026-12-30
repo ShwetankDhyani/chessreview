@@ -375,40 +375,6 @@
   margin-top: 20px;
   height: 42px;
 }
-.fp-percent {
-  color: var(--tone);
-  display: grid;
-  place-items: center;
-  gap: 6px;
-  text-align: center;
-}
-.fp-percent svg,
-.fp-percent strong {
-  grid-area: 1/1;
-}
-.fp-percent svg {
-  width: 145px;
-  fill: none;
-  stroke-width: 9;
-}
-.fp-percent strong {
-  font-size: 38px;
-  letter-spacing: -0.05em;
-}
-.fp-percent b {
-  font-size: 14px;
-}
-.fp-caution {
-  background: #ffffff08;
-  padding: 11px 16px;
-  border-radius: 9px;
-  font-size: 14px;
-  color: #d1d2c9;
-}
-.fp-playedlike {
-  border-left: 3px solid var(--lime);
-  padding-left: 12px;
-}
 .case-findings {
   display: grid;
   gap: 7px;
@@ -532,19 +498,6 @@
   }
   .fp-answer p {
     font-size: 15px;
-  }
-  .fp-percent {
-    display: flex;
-    gap: 12px;
-    text-align: left;
-  }
-  .fp-percent svg {
-    display: none;
-  }
-  .fp-percent strong {
-    color: var(--tone);
-    font-size: 32px;
-    margin: 0;
   }
   .fp-facts {
     grid-template-columns: 1fr;
