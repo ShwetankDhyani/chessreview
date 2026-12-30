@@ -46,27 +46,25 @@ export async function opponentStatus(
     if (hit && hit.expires > now) statuses[name] = hit.status;
     else pending.push(name);
   }
-  for (let i = 0; i < pending.length; i += 5)
-    await Promise.all(
-      pending.slice(i, i + 5).map(async (name) => {
-        if (signal?.aborted) return;
-        const url =
-          (platform === "Lichess"
-            ? "https://lichess.org/api/user/"
-            : "https://api.chess.com/pub/player/") + name;
-        try {
-          const r = await fetch(url, { signal });
-          if (!r.ok) throw Error("unavailable");
-          const d = await r.json();
-          const status = classify(platform, d);
-          if (!status) throw Error("unavailable");
-          remember(platform + ":" + name, status);
-          statuses[name] = status;
-        } catch {
-          if (!signal?.aborted) failed.push(name);
-        }
-      }),
-    );
+  for (const name of pending) {
+    if (signal?.aborted) break;
+    const url =
+      (platform === "Lichess"
+        ? "https://lichess.org/api/user/"
+        : "https://api.chess.com/pub/player/") + name;
+    try {
+      const r = await fetch(url, { signal });
+      if (r.status === 429) break;
+      if (!r.ok) throw Error("unavailable");
+      const d = await r.json();
+      const status = classify(platform, d);
+      if (!status) throw Error("unavailable");
+      remember(platform + ":" + name, status);
+      statuses[name] = status;
+    } catch {
+      if (!signal?.aborted) failed.push(name);
+    }
+  }
   return { statuses, failed };
 }
 
@@ -86,7 +84,7 @@ export async function accountStatus(
       : "https://api.chess.com/pub/player/") + name.toLowerCase();
   try {
     const r = await fetch(url, { signal });
-    if (r.status === 404) return null;
+    if (r.status === 404 || r.status === 429) return null;
     if (!r.ok) throw Error("unavailable");
     const status = classify(platform, await r.json());
     remember(key, status);

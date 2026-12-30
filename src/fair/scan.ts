@@ -1,3 +1,4 @@
+import type { ClockTrace } from "./clockReview";
 import {
   loadOpeningEco,
   matchOpeningEco,
@@ -7,6 +8,7 @@ import { Chess } from "chess.js";
 export type Game = { pgn: string; url: string };
 export type Line = { score: number; uci: string };
 export type Row = {
+  clockTrace?: ClockTrace;
   rank: number;
   choices: Line[];
   date: string;
@@ -30,7 +32,13 @@ export type Row = {
 };
 // The endpoint already returns up to thirty games. Expanding a report should
 // not trigger a second import, even when the browser cache is disabled.
-let recent: { query: string; expires: number; games: Game[] } | undefined;
+const recent = new Map<string, { expires: number; games: Game[] }>();
+const paused = new Map<string, number>();
+export class ImportPaused extends Error {
+  constructor(readonly until: number) {
+    super("Game imports temporarily paused.");
+  }
+}
 export async function games(
   name: string,
   platform: string,
@@ -45,19 +53,32 @@ export async function games(
   });
   signal.throwIfAborted();
   const query = params.toString();
-  if (recent?.query === query && recent.expires > Date.now())
-    return recent.games.slice(0, count);
+  const cached = recent.get(query);
+  if (cached && cached.expires > Date.now())
+    return cached.games.slice(0, count);
+  const until = paused.get(platform);
+  if (until && until > Date.now()) throw new ImportPaused(until);
   const r = await fetch("/api/game-import?" + params, { signal });
+  if (r.status === 429) {
+    const retry = r.headers.get("Retry-After") || "60";
+    const now = Date.now();
+    const deadline = /^\d+$/.test(retry)
+      ? now + Number(retry) * 1000
+      : Date.parse(retry);
+    const next =
+      Number.isFinite(deadline) && deadline > now ? deadline : now + 60000;
+    paused.set(platform, next);
+    throw new ImportPaused(next);
+  }
   if (!r.ok)
     throw Error(
-      r.status === 429
-        ? "Platform rate limit. Wait a minute before retrying."
-        : r.status === 404
-          ? "No public games found. Check the username and platform."
-          : "Platform unavailable. Retry later or paste a PGN.",
+      r.status === 404
+        ? "No public games found. Check the username and platform."
+        : "Platform unavailable. Retry later or paste a PGN.",
     );
   const list: Game[] = await r.json();
-  recent = { query, expires: Date.now() + 120000, games: list };
+  recent.set(query, { expires: Date.now() + 120000, games: list });
+  if (recent.size > 8) recent.delete(recent.keys().next().value!);
   return list.slice(0, count);
 }
 export function positions(
@@ -82,11 +103,15 @@ export function positions(
   const tc = /^\d+(?:\+(\d+))?$/.exec(h.TimeControl);
   const comments = new Map(chess.getComments().map((c) => [c.fen, c.comment]));
   const last: Record<string, number | undefined> = {};
-  const history = chess.history({ verbose: true }).slice(0, 100);
+  const history = chess.history({ verbose: true });
+  const clockTrace: ClockTrace = {
+    times: [],
+    duration: tc ? parseInt(h.TimeControl, 10) + 40 * Number(tc[1] || 0) : 0,
+  };
   const opening = Math.max(
     16,
     matchOpeningEco(
-      history.map((m) => m.san),
+      history.slice(0, 100).map((m) => m.san),
       book,
     )?.plyCount ?? 0,
   );
@@ -103,6 +128,13 @@ export function positions(
         ? prev + Number(tc[1] || 0) - left
         : null;
     const peer = (m.color === "w") !== white;
+    if (!peer)
+      clockTrace.times.push(
+        elapsed != null && elapsed >= 0 && Number.isFinite(elapsed)
+          ? Math.round(elapsed * 100) / 100
+          : null,
+      );
+    if (i >= 100) return [];
     const pos = m.before.split(" ").slice(0, 4).join(" ");
     if (visited.has(pos)) return [];
     visited.add(pos);
@@ -114,6 +146,7 @@ export function positions(
       return [];
     return [
       {
+        clockTrace: peer ? undefined : clockTrace,
         rating: Number(white ? h.WhiteElo : h.BlackElo) || null,
         opponentRating: Number(white ? h.BlackElo : h.WhiteElo) || null,
         result:
@@ -219,9 +252,7 @@ function engine(worker: Worker, signal: AbortSignal) {
           };
         if (text.startsWith("bestmove ")) {
           cleanup();
-          resolve(
-            lines[0] && lines[0].uci === text.split(" ")[1] ? lines : [],
-          );
+          resolve(lines[0] && lines[0].uci === text.split(" ")[1] ? lines : []);
         }
       };
       worker.postMessage("position fen " + fen);

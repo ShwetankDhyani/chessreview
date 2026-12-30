@@ -109,3 +109,17 @@ it("caps the export, excluding variants and ongoing games", async () => {
   expect(r.data.length).toBe(30);
   expect(r.data.every((g) => g.pgn === "test")).toBe(true);
 });
+it("passes retry timing through and stops the opponent sweep on 429", async () => {
+  const f = vi.fn(
+    async () =>
+      new Response("", { status: 429, headers: { "Retry-After": "90" } }),
+  );
+  vi.stubGlobal("fetch", f);
+  const result = await read(
+    "platform=Chess.com&view=opponents&names=one,two,three",
+  );
+  expect(result.statusCode).toBe(429);
+  expect(result.headers["Retry-After"]).toBe("90");
+  expect(f).toHaveBeenCalledTimes(1);
+  expect((await read("platform=Chess.com&player=one")).statusCode).toBe(429);
+});

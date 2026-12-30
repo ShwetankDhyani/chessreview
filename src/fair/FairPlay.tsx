@@ -1,3 +1,4 @@
+import { clockReview, lowLossReview, sourceUrl } from "./clockReview";
 import Console from "./Console";
 import { Account, type Source } from "./Account";
 import { detectSeo, faq } from "./discovery";
@@ -6,7 +7,7 @@ import { Signals, GameFiles, Replay, CopySummary } from "./CaseEvidence";
 import { evidence } from "./evidence";
 import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
-import { games, scan, type Row } from "./scan";
+import { games, scan, ImportPaused, type Row } from "./scan";
 import { accountStatus, opponentStatus, statusLabel } from "./status";
 import { comparison } from "./comparison";
 import {
@@ -32,7 +33,6 @@ function Report({
   title,
   onReset,
   expand,
-  bans,
   playerBan,
 }: {
   source?: Source;
@@ -41,14 +41,62 @@ function Report({
   title: string;
   onReset: () => void;
   expand?: () => void;
-  bans: Record<string, string>;
+
   playerBan: string | null;
 }) {
+  const [bans, setBans] = useState<Record<string, string>>({});
+  const [lookup, setLookup] = useState("");
+  const controller = useRef<AbortController>();
+  useEffect(() => () => controller.current?.abort(), []);
+  async function checkOpponents() {
+    if (!source || lookup) return;
+    const { platform } = source;
+    const names = [
+      ...new Set(rows.map((r) => r.opponent.toLowerCase())),
+    ].filter((n) => /^[-a-z0-9_]{2,30}$/.test(n));
+    const a = new AbortController();
+    controller.current = a;
+    setLookup("Checking opponent accounts…");
+    const { statuses, failed } = await opponentStatus(
+      platform,
+      names,
+      a.signal,
+    );
+    if (a.signal.aborted) return;
+    if (failed.length) {
+      try {
+        const params = new URLSearchParams({
+          view: "opponents",
+          platform,
+          names: failed.join(","),
+        });
+        const result = await fetch("/api/game-import?" + params, {
+          signal: a.signal,
+        });
+        if (result.ok || result.status === 429)
+          Object.assign(statuses, await result.json());
+      } catch {
+        /* Keep the successful browser lookups. */
+      }
+    }
+    if (a.signal.aborted) return;
+    setBans(statuses);
+    const checked = Object.keys(statuses).length;
+    setLookup(
+      `Checked ${checked} of ${names.length} opponent accounts.` +
+        (checked < names.length ? " Some profiles were unavailable." : ""),
+    );
+  }
   const data = useMemo(() => evidence(rows, source?.speed), [rows, source]);
   const { report: summary, own, score: s, run } = data;
   const { n, heading, reason } = summary;
   const review = useMemo(() => comparison(data), [data]);
   const { card, range } = review;
+  const lowLoss = useMemo(
+    () => lowLossReview(own, source?.speed),
+    [own, source],
+  );
+  const timing = useMemo(() => clockReview(data.games), [data]);
   const { clock } = card.clues;
   const [index, set] = useState(0);
   const [inspect, show] = useState(false);
@@ -108,7 +156,9 @@ function Report({
             heading={heading}
             data={data}
             bans={bans}
-            comparisonText={review.summary}
+            comparisonText={[review.summary, timing.text, lowLoss?.text]
+              .filter(Boolean)
+              .join("\n")}
             card={
               limited ? undefined : { ...card, headline: review.conclusion }
             }
@@ -206,12 +256,102 @@ function Report({
           <TechnicalScore review={review} replay={replayGame} />
         </details>
       )}
+      {timing.total > 0 && (
+        <section className="compare sequences">
+          <div className="compare-head">
+            <h3>Was their timing unusually even?</h3>
+            <span>Clock check · outside the score</span>
+          </div>
+          <p>
+            {timing.text}{" "}
+            {clock?.repeated &&
+              !timing.hits.length &&
+              "They were steadier than their opponents, but their own thinking times still varied."}
+          </p>
+          {timing.hits.map(({ first, best, whole }) => (
+            <p key={first.game}>
+              <b>vs {first.opponent}</b> ·{" "}
+              {whole ? "Very steady across the game. " : ""}
+              {best && (
+                <>
+                  On turns {best.start}–{best.end}, at least 12 of 14 moves took{" "}
+                  {best.low === best.high
+                    ? best.low + "s each"
+                    : best.low + "–" + best.high + "s"}
+                  .
+                </>
+              )}
+            </p>
+          ))}
+          <details>
+            <summary>How this clock check works</summary>
+            <p>
+              We use{" "}
+              <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                Lichess’s published timing formulas ↗
+              </a>{" "}
+              on public clocks. We check whole games and stretches of 14 turns,
+              dropping the fastest and slowest turns in each stretch. We show
+              the steadiest qualifying stretch per game. Rounded clocks,
+              familiar positions and playing habits can all produce even timing.
+              This is an independent check. Lichess hasn’t reviewed these games
+              for us.
+            </p>
+          </details>
+        </section>
+      )}
+      {lowLoss && (
+        <div className="compare sequences">
+          <div className="compare-head">
+            <h3>How often did they give very little away?</h3>
+            <span>Move quality · outside the score</span>
+          </div>
+          <p>{lowLoss.text} Simple positions can make this easier.</p>
+          {lowLoss.games.length > 0 && (
+            <details>
+              <summary>Replay these games ({lowLoss.games.length})</summary>
+              {lowLoss.games.map(({ first, average }) => (
+                <div className="seq-short" key={first.game}>
+                  <button type="button" onClick={() => replayGame(first.game)}>
+                    vs {first.opponent} · {(average / 100).toFixed(3)} pawns per
+                    move ↗
+                  </button>
+                </div>
+              ))}
+            </details>
+          )}
+          <p>
+            We use{" "}
+            <a
+              href={sourceUrl.replace(
+                "Statistics.scala",
+                "PlayerAssessment.scala",
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Lichess’s threshold for {source?.speed} ↗
+            </a>{" "}
+            on our selected moves. Lichess evaluates a different set of
+            positions.
+          </p>
+        </div>
+      )}
       <Sequences review={review} replay={(r) => replay(own.indexOf(r))} />
       <Comparisons
         replay={replayGame}
         review={review}
         speed={source?.speed ?? "blitz (PGN default)"}
       />
+      {source && (
+        <div className="case-account" role="status">
+          {lookup || (
+            <button type="button" onClick={checkOpponents}>
+              Check opponent accounts for closures →
+            </button>
+          )}
+        </div>
+      )}
       {(fairPlay.length > 0 || closed.length > 0) && (
         <div className="case-bans">
           {fairPlay.length > 0 ? (
@@ -466,7 +606,7 @@ export default function FairPlay() {
   const [trace, setTrace] = useState<Row[]>([]);
   const [received, setReceived] = useState(0);
   const [source, setSource] = useState<Source>();
-  const [bans, setBans] = useState<Record<string, string>>({});
+
   const [playerBan, setPlayerBan] = useState<string | null>(null);
   const [canExpand, setCanExpand] = useState(false);
   const [busy, B] = useState(false),
@@ -476,6 +616,21 @@ export default function FairPlay() {
     [title, H] = useState("");
   const ref = useRef<AbortController>();
   useEffect(() => () => ref.current?.abort(), []);
+  const [pause, setPause] = useState<{ platform: string; until: number }>();
+  const [now, setNow] = useState(Date.now);
+  const wait =
+    pause && pause.platform === platform
+      ? Math.max(0, Math.ceil((pause.until - now) / 1000))
+      : 0;
+  useEffect(() => {
+    if (!pause) return;
+    const timer = setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= pause.until) setPause(undefined);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [pause]);
   const finished = !busy && rows.length > 0;
   async function run(sample = false, limit = count) {
     setCanExpand(false);
@@ -484,7 +639,7 @@ export default function FairPlay() {
     ref.current = a;
     const user = sample ? "Morphy" : name.trim();
     setTrace([]);
-    setBans({});
+
     setPlayerBan(null);
     B(true);
     E("");
@@ -522,44 +677,18 @@ export default function FairPlay() {
       setCanExpand(
         !sample && platform !== "PGN" && limit < 30 && list.length === limit,
       );
-      let lastRows: Row[] = [];
+
       await scan(list, user, a.signal, (r, f) => {
-        lastRows = r;
         if (f === 1) R(r);
         else setTrace(r);
         F(f);
       });
-      // Public account-status sweep for every opponent in the scan, straight
-      // from the visitor's browser with the server proxy as a fallback.
-      if (
-        !sample &&
-        platform !== "PGN" &&
-        lastRows.length &&
-        !a.signal.aborted
-      ) {
-        const names = [
-          ...new Set(lastRows.map((r) => r.opponent.toLowerCase())),
-        ].filter((n) => /^[-a-z0-9_]{2,30}$/.test(n));
-        opponentStatus(platform, names.slice(0, 40), a.signal)
-          .then(({ statuses, failed }) => {
-            if (a.signal.aborted) return;
-            setBans(statuses);
-            if (failed.length)
-              fetch(
-                "/api/game-import?view=opponents&platform=" +
-                  encodeURIComponent(platform) +
-                  "&names=" +
-                  encodeURIComponent(failed.slice(0, 40).join(",")),
-              )
-                .then((r) => (r.ok ? r.json() : {}))
-                .then((record: Record<string, string>) => {
-                  if (!a.signal.aborted) setBans((b) => ({ ...b, ...record }));
-                })
-                .catch(() => {});
-          })
-          .catch(() => {});
-      }
     } catch (e) {
+      if (e instanceof ImportPaused) {
+        setNow(Date.now());
+        setPause({ platform, until: e.until });
+        return;
+      }
       R([]);
       E(
         a.signal.aborted
@@ -580,6 +709,14 @@ export default function FairPlay() {
           <i />
           <span>
             {busy ? "SCANNING" : finished ? "REPORT READY" : "● SYSTEM READY"}
+          </span>
+        </div>
+        <div className="beta-note">
+          <b>Beta</b>
+          <span>
+            Take these results with a grain of salt. Cheat Detect still needs
+            several weeks of testing. It can miss cheating or flag honest play.
+            Please don’t accuse anyone based on this report.
           </span>
         </div>
         {!finished && (
@@ -643,7 +780,10 @@ export default function FairPlay() {
                       Platform
                       <select
                         value={platform}
-                        onChange={(e) => P(e.target.value)}
+                        onChange={(e) => {
+                          P(e.target.value);
+                          E("");
+                        }}
                       >
                         {["Chess.com", "Lichess", "PGN"].map((v) => (
                           <option key={v}>{v}</option>
@@ -706,7 +846,7 @@ export default function FairPlay() {
                         </label>
                       </>
                     )}
-                    <button className="fp-go">
+                    <button disabled={wait > 0} className="fp-go">
                       <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -717,7 +857,7 @@ export default function FairPlay() {
                         <circle cx="10" cy="10" r="7" />
                         <path d="m15 15 6 6" />
                       </svg>
-                      Scan games
+                      {wait ? "Retry in " + wait + "s" : "Scan games"}
                     </button>
                   </fieldset>
                   <div>
@@ -726,6 +866,21 @@ export default function FairPlay() {
                       Try a sample game →
                     </button>
                   </div>
+                  {wait > 0 && (
+                    <div className="import-pause">
+                      {platform} has temporarily limited game imports. You can
+                      wait or paste a completed game now.{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          P("PGN");
+                          E("");
+                        }}
+                      >
+                        Paste PGN →
+                      </button>
+                    </div>
+                  )}
                   {error && <p role="alert">{error}</p>}
                 </form>
                 <Console />
@@ -739,7 +894,6 @@ export default function FairPlay() {
             source={source}
             rows={rows}
             title={title}
-            bans={bans}
             playerBan={playerBan}
             onReset={() => {
               ref.current?.abort();
@@ -822,8 +976,8 @@ export default function FairPlay() {
                 the likelihood of cheating or predict future games.
               </p>
               <p>
-                After a scan we also check every opponent’s public account
-                status and list any accounts the platform has closed, including
+                After a scan you can check each opponent’s public account status
+                and list any accounts the platform has closed, including
                 fair-play closures. A closure is the platform’s own decision and
                 doesn’t tell us which games were affected.
               </p>
@@ -842,9 +996,11 @@ export default function FairPlay() {
                 with player names and results. We skip duplicates, repeated
                 positions, the first eight moves, known opening lines, positions
                 with fewer than four legal moves, and positions where one side
-                is already ahead by four pawns or more. We stop after move 50.
-                Every other real decision counts, including sharp positions
-                where one move is clearly best — those carry the most signal.
+                is already ahead by four pawns or more. Stockfish stops after
+                move 50. The separate clock check uses recorded times throughout
+                the game, including the opening. Every other real decision
+                counts, including sharp positions where one move is clearly best
+                — those carry the most signal.
               </p>
               <p>
                 We ask Stockfish for three moves. In the timing comparison we

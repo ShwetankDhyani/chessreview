@@ -20,7 +20,7 @@ export const faq = [
   ],
   [
     "Can Cheat Detect tell if an opponent was banned?",
-    "After a scan it checks every opponent's public account status and lists any accounts the platform has closed, including fair-play closures. A closure is the platform's own decision and doesn't reveal which games were affected.",
+    "After a scan you can check opponents’ public profiles for account closures, including fair-play closures. A closure is the platform's own decision and doesn't reveal which games were affected.",
   ],
   [
     "Can I use Cheat Detect during a live game?",

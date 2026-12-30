@@ -82,3 +82,30 @@ it("excludes known book moves beyond move eight and unrated peers", () => {
     positions(pgn.replace("1600", "0").replace("1650", "0"), "Ada"),
   ).toHaveLength(1);
 });
+it("honors a provider cooldown while allowing cached imports and the other platform", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json([{ pgn }]))
+      .mockResolvedValueOnce(
+        new Response("[]", { status: 429, headers: { "Retry-After": "35" } }),
+      )
+      .mockImplementation(async () => Response.json([{ pgn }]));
+    vi.stubGlobal("fetch", fetcher);
+    const read = (name: string, site = "Chess.com") =>
+      games(name, site, "rapid", 1, new AbortController().signal);
+    await read("cached");
+    await expect(read("limited")).rejects.toMatchObject({
+      until: Date.now() + 35000,
+    });
+    await expect(read("limited")).rejects.toThrow();
+    expect(await read("cached")).toHaveLength(1);
+    expect(await read("other", "Lichess")).toHaveLength(1);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(35001);
+    expect(await read("limited")).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
