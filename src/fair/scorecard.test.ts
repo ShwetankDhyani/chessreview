@@ -84,6 +84,15 @@ it("labels a thin sample as a first read", () => {
   const full = scorecard(evidence(sample([true, true, true, true, false])));
   expect(full.headline).not.toContain("First read");
 });
+it("gives one qualifying game a glimpse with the weight stated", () => {
+  const card = scorecard(evidence(sample([true])));
+  expect(card.headline).toBe("A first glimpse, nothing more");
+  expect(card.verdict).toContain("anecdote, not a pattern");
+  expect(card.verdict).toContain("1 qualifying game");
+  // The findings still carry their own numbers.
+  expect(card.findings.length).toBeGreaterThan(0);
+  expect(card.findings.every((f) => /\d/.test(f.text))).toBe(true);
+});
 it("keeps timing and streak signals out of quiet reports", () => {
   const card = scorecard(evidence(sample([false, false, false, false, false])));
   expect(card.findings.map((f) => f.key)).not.toContain("streak");

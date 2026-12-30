@@ -71,13 +71,16 @@ export function summarize(rows: Row[], speed = "blitz") {
   const decisions = qualified.reduce((sum, g) => sum + g.own.moves, 0);
   const otherDecisions = qualified.reduce((sum, g) => sum + g.other.moves, 0);
   const enough = n >= 5 && distinct >= 3 && decisions >= 120;
-  // A first read needs less than a full verdict, but it still needs something
-  // to read. Below that, say exactly what was missing instead of shrugging.
+  // The evidence ladder: a full verdict, a labeled first read, a labeled
+  // glimpse of any single qualifying game, and only then nothing. A small
+  // sample still gets measured and reported — with its weight stated.
   const tier = enough
     ? "full"
     : n >= 3 && distinct >= 2 && decisions >= 60
       ? "thin"
-      : "limited";
+      : n >= 1
+        ? "glimpse"
+        : "limited";
   const flagged = qualified.filter((g) => g.standout).length;
   const percent = n ? Math.round((100 * flagged) / n) : null;
   const level =
@@ -94,6 +97,9 @@ export function summarize(rows: Row[], speed = "blitz") {
     mixed: "The results are mixed",
     none: "No consistent pattern stood out",
   }[level];
+  // The limited message is a diagnosis of an unmeasurable sample; what to
+  // do about it lives in the UI. Any tier that can be measured gets no
+  // reason — it gets a verdict instead.
   const reason = !games.some((g) => g.rating)
     ? "None of these games include the player's rating, which sets the bar we measure against."
     : games.length === 0
@@ -101,14 +107,8 @@ export function summarize(rows: Row[], speed = "blitz") {
       : n === 0
         ? "Of " +
           games.length +
-          " games scanned, none reached ten checkable moves once openings, forced moves and one-sided positions were set aside."
-        : "Only " +
-          n +
-          " of " +
-          games.length +
-          " games and " +
-          decisions +
-          " moves survived the filters — we need at least 3 games and 60 moves for even a first read. Short games and one-sided positions leave little to check.";
+          " games scanned, none reached ten checkable moves once openings, forced moves and one-sided positions were set aside — there was nothing measurable to read."
+        : "";
   // The rating whose fair bar best matches the quality of the checked play.
   const ownRows = rows.filter((r) => !r.peer);
   const measured = accuracy(ownRows);

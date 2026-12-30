@@ -748,9 +748,11 @@ export default function FairPlay() {
               <p>
                 A full verdict needs five qualifying games with ten or more
                 checkable moves each, three different opponents and 120 moves
-                in total. Three games, two opponents and 60 moves still get a
-                labeled first read. Below that we say exactly what the sample
-                was missing. The report grades what stood out — accuracy,
+                in total. Three games, two opponents and 60 moves get a
+                labeled first read, and even a single qualifying game gets a
+                labeled glimpse — the numbers, with their small weight stated
+                plainly. Only a sample with nothing measurable to read gets no
+                verdict at all. The report grades what stood out — accuracy,
                 engine agreement, mistakes, consistency, streaks, timing and
                 games above the bar — and lists each signal that fired with its
                 own numbers, so no two reports need to read the same.
