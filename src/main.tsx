@@ -38,6 +38,7 @@ function RoutedErrorBoundary({ children }: { children: React.ReactNode }) {
   );
 }
 
+const FairPlay = React.lazy(() => import("./fair/FairPlay"));
 function Root() {
   return (
     <ErrorBoundary
@@ -52,6 +53,7 @@ function Root() {
             <Route path="/admin" element={<AdminPage />} />
             <Route element={<UserShell />}>
               <Route path="/" element={null} />
+              <Route path="/fair-play" element={<React.Suspense fallback={<p className="p-8">Loading Fair Play…</p>}><FairPlay /></React.Suspense>} />
               <Route path="/h2h" element={<PrepPage />} />
               <Route path="/prep" element={<Navigate to="/h2h" replace />} />
               <Route path="/blog" element={<BlogPage />} />

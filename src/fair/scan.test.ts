@@ -1,0 +1,40 @@
+import { expect, it, vi, afterEach } from "vitest";
+import { positions, stats, games, type Row } from "./scan";
+const pgn = `[White "Ada"]
+[Black "Bo"]
+[WhiteElo "1600"]
+[BlackElo "1650"]
+[Result "1-0"]
+[TimeControl "180+2"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 {[%clk 0:02:20]} c6 9. Bg5 {[%clk 0:02:15]} b5 1-0`;
+it("filters openings, matches names and accounts for increment", () => {
+  const a = positions(pgn, "ada");
+  expect(a.map((r) => r.peer)).toEqual([false, true]);
+  expect(a[0].seconds).toBe(7);
+  expect(a[1].seconds).toBeNull();
+  expect(positions(pgn.replace("1650", "1800"), "Ada")).toHaveLength(1);
+  expect(positions(pgn, "someone")).toEqual([]);
+  expect(positions(pgn.replaceAll("1-0", "*"), "Ada")).toEqual([]);
+});
+it("keeps missing clocks out of the median", () => {
+  expect(stats([])).toBeNull();
+  expect(
+    stats([
+      { match: true, loss: 0, seconds: 0 },
+      { match: false, loss: 40, seconds: 4 },
+      { match: true, loss: 0, seconds: null },
+    ] as Row[]),
+  ).toMatchObject({ rate: 67, time: "2.0s", loss: 13, low: 21, high: 94 });
+});
+afterEach(() => vi.unstubAllGlobals());
+for (const platform of ["Chess.com", "Lichess"])
+  it("caps " + platform + " imports", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify([{ pgn }, { pgn }]))),
+    );
+    expect(
+      await games("Ada", platform, "blitz", 1, new AbortController().signal),
+    ).toHaveLength(1);
+  });

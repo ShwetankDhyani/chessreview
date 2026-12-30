@@ -81,6 +81,7 @@ export function SiteFooter({ hideOnMobile = false }: { hideOnMobile?: boolean } 
             className="flex items-center justify-center gap-4 sm:gap-6"
             aria-label="Site"
           >
+            <NavLink to="/fair-play" className={linkClass}>Fair Play</NavLink>
             <NavLink to="/h2h" className={linkClass}>
               H2H
             </NavLink>
