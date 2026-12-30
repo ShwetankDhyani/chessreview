@@ -5,7 +5,18 @@ import {
 } from "../utils/openingEcoLookup";
 import { Chess } from "chess.js";
 export type Game = { pgn: string; url: string };
+export type Line = { score: number; uci: string };
 export type Row = {
+  rank: number;
+  choices: Line[];
+  date: string;
+  rating: number | null;
+  opponentRating: number | null;
+  result: string;
+  remaining: number | null;
+  phase: string;
+  played: string;
+
   game: number;
   opponent: string;
   move: string;
@@ -17,7 +28,7 @@ export type Row = {
   fen: string;
   url: string;
 };
-// The endpoint already returns up to ten games. Expanding a report should
+// The endpoint already returns up to thirty games. Expanding a report should
 // not trigger a second import, even when the browser cache is disabled.
 let recent: { query: string; expires: number; games: Game[] } | undefined;
 export async function games(
@@ -98,11 +109,25 @@ export function positions(
     if (
       i < opening ||
       (peer && !similar) ||
-      new Chess(m.before).moves().length < 2
+      new Chess(m.before).moves().length < 4
     )
       return [];
     return [
       {
+        rating: Number(white ? h.WhiteElo : h.BlackElo) || null,
+        opponentRating: Number(white ? h.BlackElo : h.WhiteElo) || null,
+        result:
+          h.Result === "1/2-1/2"
+            ? "Draw"
+            : (white ? h.Result === "1-0" : h.Result === "0-1")
+              ? "Win"
+              : "Loss",
+        date: (h.UTCDate || h.Date || "").split(".").join("-"),
+        phase:
+          (m.before.split(" ")[0].match(/[qrbn]/gi)?.length || 0) <= 4
+            ? "Endgame"
+            : "Middlegame",
+        remaining: prev ?? null,
         peer,
         opponent,
         fen: m.before,
@@ -147,7 +172,7 @@ const completed = new Map<string, { id: string; rows: Result[] }>();
 function engine(worker: Worker, signal: AbortSignal) {
   return function evaluate(fen: string) {
     signal.throwIfAborted();
-    return new Promise<{ score: number; best: string }>((resolve, reject) => {
+    return new Promise<Line[]>((resolve, reject) => {
       const fail = () => {
         cleanup();
         reject(Error("The local engine stopped. Try a smaller scan."));
@@ -158,15 +183,23 @@ function engine(worker: Worker, signal: AbortSignal) {
         signal.removeEventListener("abort", fail);
       }
       signal.addEventListener("abort", fail, { once: true });
-      let score: number | undefined;
+      const lines: Line[] = [];
       worker.onerror = fail;
       worker.onmessage = ({ data }) => {
-        const m = String(data).match(/score (cp|mate) (-?\d+)/);
-        if (m) score = m[1] === "cp" ? Number(m[2]) : Math.sign(+m[2]) * 10000;
-        if (String(data).startsWith("bestmove ")) {
+        const text = String(data);
+        const m = text.match(
+          /^info depth 8 .*?multipv (\d+) score (cp|mate) (-?\d+) .*? pv (\S+)/,
+        );
+        if (m && !text.includes("bound"))
+          lines[Number(m[1]) - 1] = {
+            score:
+              m[2] === "cp" ? Number(m[3]) : Math.sign(Number(m[3])) * 10000,
+            uci: m[4],
+          };
+        if (text.startsWith("bestmove ")) {
           cleanup();
-          if (score == null) fail();
-          else resolve({ score, best: data.split(" ")[1] });
+          if (!lines[0] || lines[0].uci !== text.split(" ")[1]) fail();
+          else resolve(lines);
         }
       };
       worker.postMessage("position fen " + fen);
@@ -240,33 +273,45 @@ export async function scan(
     const evaluate = engine(worker, signal);
     worker.postMessage("uci");
     worker.postMessage("setoption name Hash value 16");
+    worker.postMessage("setoption name MultiPV value 3");
     while (cursor < tasks.length) {
       const { moves, game, key, url, id } = tasks[cursor++];
       // A clean hash at each game boundary keeps results independent of worker order.
       worker.postMessage("ucinewgame");
       const rows: Result[] = [];
-      let previous: { fen: string; score: number; best: string } | undefined;
+      let previous: { fen: string; lines: Line[] } | undefined;
       for (const t of moves) {
         signal.throwIfAborted();
-        const { score, best }: { score: number; best: string } =
-          previous && previous.fen === t.fen ? previous : await evaluate(t.fen);
+        const choices: Line[] =
+          previous && previous.fen === t.fen
+            ? previous.lines
+            : await evaluate(t.fen);
         previous = undefined;
-        if (Math.abs(score) < 400) {
-          const match = t.uci === best;
-          let loss = 0;
-          if (!match) {
-            previous = { fen: t.after, ...(await evaluate(t.after)) };
-            loss = Math.max(0, Math.min(1000, score + previous.score));
+        const score = choices[0].score;
+        // Ignore runaway positions and moves that are effectively forced.
+        if (
+          choices.length === 3 &&
+          choices[1] &&
+          choices[2] &&
+          Math.abs(score) < 400 &&
+          score - choices[1].score < 150
+        ) {
+          const rank = choices.findIndex((line) => line.uci === t.uci) + 1;
+          let playedScore;
+          if (rank) playedScore = choices[rank - 1].score;
+          else {
+            previous = { fen: t.after, lines: await evaluate(t.after) };
+            playedScore = -previous.lines[0].score;
           }
+          const { uci, after, ...info } = t;
           const row = {
-            peer: t.peer,
-            opponent: t.opponent,
-            fen: t.fen,
-            move: t.move,
-            seconds: t.seconds,
-            best: new Chess(t.fen).move(best).san,
-            match,
-            loss,
+            ...info,
+            choices,
+            played: uci,
+            rank,
+            match: rank === 1,
+            best: new Chess(t.fen).move(choices[0].uci).san,
+            loss: Math.max(0, Math.min(1000, score - playedScore)),
           };
           rows.push(row);
           results[game].push({ ...row, game, url });
@@ -275,7 +320,7 @@ export async function scan(
         if (finished < total && (finished === 1 || finished % 5 === 0))
           update([], finished / total);
       }
-      if (completed.size >= 30)
+      if (completed.size >= 50)
         completed.delete(completed.keys().next().value!);
       completed.set(key, { id, rows });
     }

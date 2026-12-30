@@ -422,7 +422,7 @@ export function ProfileMenu({
               <p className="px-2.5 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-chess-muted">
                 Explore
               </p>
-              <Link to="/fair-play" onClick={onClose} className="flex rounded-lg px-2.5 py-2 text-[13px] font-semibold text-chess-accent hover:bg-chess-hover">Fair Play</Link>
+              <Link to="/chess-cheat-detection" onClick={onClose} className="flex rounded-lg px-2.5 py-2 text-[13px] font-semibold text-chess-accent hover:bg-chess-hover">Cheat Detect</Link>
               <Link
                 to="/h2h"
                 onClick={() => {

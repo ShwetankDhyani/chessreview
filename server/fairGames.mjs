@@ -35,11 +35,40 @@ export async function fairGames(req, res) {
     return response;
   }
   try {
+    if (q.get("view") === "profile") {
+      const lichess = platform === "Lichess";
+      const user = await (
+        await get(
+          (lichess
+            ? "https://lichess.org/api/user/"
+            : "https://api.chess.com/pub/player/") + name,
+        )
+      ).json();
+      const joined = lichess ? user.createdAt : user.joined * 1000;
+      const status = lichess
+        ? user.tosViolation
+          ? "Platform marked a terms violation"
+          : user.disabled
+            ? "Account closed"
+            : null
+        : user.status === "closed:fair_play_violations"
+          ? "Closed by Chess.com for fair play violations"
+          : user.status?.startsWith("closed")
+            ? "Account closed"
+            : null;
+      return send(200, {
+        joined: Number.isFinite(joined) ? joined : null,
+        games:
+          lichess && Number.isInteger(user.count?.all) ? user.count.all : null,
+        title: user.title || null,
+        status,
+      });
+    }
     if (platform === "Lichess") {
       const r = await get(
         "https://lichess.org/api/games/user/" +
           name +
-          "?max=10&rated=true&ongoing=false&finished=true&clocks=true&evals=false&pgnInJson=true&perfType=" +
+          "?max=30&rated=true&ongoing=false&finished=true&clocks=true&evals=false&pgnInJson=true&perfType=" +
           speed,
         "application/x-ndjson",
       );
@@ -52,7 +81,7 @@ export async function fairGames(req, res) {
           .filter(
             (g) => g.variant === "standard" && g.status !== "started" && g.pgn,
           )
-          .slice(0, 10)
+          .slice(0, 30)
           .map((g) => ({ pgn: g.pgn, url: "https://lichess.org/" + g.id })),
       );
     }
@@ -66,7 +95,7 @@ export async function fairGames(req, res) {
       for (const g of data.games.reverse()) {
         if (g.rated && g.rules === "chess" && g.time_class === speed && g.pgn)
           out.push({ pgn: g.pgn, url: g.url });
-        if (out.length === 10) return send(200, out);
+        if (out.length === 30) return send(200, out);
       }
     }
     return send(200, out);

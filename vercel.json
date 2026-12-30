@@ -12,6 +12,16 @@
       "permanent": true
     },
     {
+      "source": "/fair-play",
+      "destination": "/chess-cheat-detection",
+      "permanent": true
+    },
+    {
+      "source": "/cheat-detect",
+      "destination": "/chess-cheat-detection",
+      "permanent": true
+    },
+    {
       "source": "/prep",
       "destination": "/h2h",
       "permanent": true
@@ -43,6 +53,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/chess-cheat-detection",
+      "destination": "/chess-cheat-detection.html"
+    },
     {
       "source": "/api/stats/public",
       "destination": "/api/stats?kind=public"

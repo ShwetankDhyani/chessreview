@@ -227,6 +227,7 @@ export default function PrepPage() {
                 </Link>
               </span>
             </p>
+            <Link to="/chess-cheat-detection" className="inline-block text-sm font-semibold text-chess-accent hover:underline">Check for engine patterns with Cheat Detect →</Link>
           </header>
 
           <form
