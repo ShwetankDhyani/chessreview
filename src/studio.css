@@ -7,7 +7,7 @@
   --studio-gradient: linear-gradient(112deg, #c0f9a3, #7ce5bb);
   --studio-ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 }
-html:not([data-theme="liquid-glass"]) .site-ambient {
+html:root .site-ambient {
   background:
     radial-gradient(
       ellipse 70% 100% at 65% 27%,
@@ -47,7 +47,7 @@ html:not([data-theme="liquid-glass"]) .site-ambient {
 .site-brand-header::after {
   opacity: 0.35;
 }
-html:not([data-theme="liquid-glass"])
+html:root
   :is(.site-brand-backdrop, .site-footer, .mobile-bottom-nav) {
   background: #131a21f7;
 }
@@ -59,7 +59,7 @@ html:not([data-theme="liquid-glass"])
   color: var(--studio-mint);
   text-decoration-color: currentColor;
 }
-html:not([data-theme="liquid-glass"]) .workspace-sidebar {
+html:root .workspace-sidebar {
   background: linear-gradient(165deg, #18222c, #10151d 80%);
   border-color: var(--studio-line);
   box-shadow: 6px 0 32px #0002;
@@ -92,7 +92,7 @@ html:not([data-theme="liquid-glass"]) .workspace-sidebar {
 .workspace-tabs button svg {
   width: 15px;
 }
-html:not([data-theme="liquid-glass"]) .welcome-note {
+html:root .welcome-note {
   border-color: #91fdd12e;
   background:
     radial-gradient(ellipse at 98% 54%, #36887766, transparent 70%),
@@ -145,7 +145,7 @@ html:not([data-theme="liquid-glass"]) .welcome-note {
 .welcome-note button {
   color: #b7d6d3;
 }
-html:not([data-theme="liquid-glass"]) .game-import-surface {
+html:root .game-import-surface {
   border: 0;
   background: none;
   box-shadow: none;
@@ -726,7 +726,7 @@ main.fp form label {
   }
   nav.cr-toolbox[data-review="false"]:not(.is-positioned) {
     left: auto;
-    right: calc(55px + env(safe-area-inset-right, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
     top: calc(var(--testing-banner-h, 0px) + 4px);
     bottom: auto;
     z-index: 51;
