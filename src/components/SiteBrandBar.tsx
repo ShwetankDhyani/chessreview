@@ -1,7 +1,6 @@
 import { Crest } from "./StudioArt";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ThemeToggle } from "./ThemeToggle";
 
 function BrandMark() {
   return (
@@ -26,12 +25,10 @@ export function SiteBrandBar({
   trailing,
   title,
   brandAsLink = true,
-  showThemeToggle = true,
 }: {
   trailing?: ReactNode;
   title?: string;
   brandAsLink?: boolean;
-  showThemeToggle?: boolean;
 }) {
   const brandInner = (
     <span className="group flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -71,7 +68,6 @@ export function SiteBrandBar({
       ) : null}
 
       <div className="flex flex-shrink-0 items-center gap-1 sm:gap-2">
-        {showThemeToggle ? <ThemeToggle /> : null}
         {trailing}
       </div>
     </header>

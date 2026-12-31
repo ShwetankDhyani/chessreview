@@ -23,12 +23,12 @@ const AffiliateDisclosurePage = React.lazy(() => import("./pages/AffiliateDisclo
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AppCrashScreen } from "./components/AppCrashScreen";
 import { installGlobalErrorHandlers } from "./utils/globalErrorHandlers";
-import { initTheme } from "./utils/theme";
+import { safeRemoveItem } from "./utils/safeStorage";
 import "./index.css";
 import "./studio.css";
 
 installGlobalErrorHandlers();
-initTheme();
+safeRemoveItem("chessreview-theme");
 
 /** Route changes clear a stuck boundary so navigation is always a way out. */
 function RoutedErrorBoundary({ children }: { children: React.ReactNode }) {
