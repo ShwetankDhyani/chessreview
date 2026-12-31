@@ -1,3 +1,4 @@
+import { warmTool } from "../toolRoutes";
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { HelpModal } from "./HelpModal";
@@ -81,8 +82,18 @@ export function SiteFooter({ hideOnMobile = false }: { hideOnMobile?: boolean } 
             className="flex items-center justify-center gap-4 sm:gap-6"
             aria-label="Site"
           >
-            <NavLink to="/chess-cheat-detection" className={linkClass}>Cheat Detect</NavLink>
-            <NavLink to="/predictor" className={linkClass}>
+            <NavLink
+              to="/chess-cheat-detection"
+              onPointerEnter={() => warmTool("/chess-cheat-detection")}
+              onFocus={() => warmTool("/chess-cheat-detection")}
+              className={linkClass}
+            >Cheat Detect</NavLink>
+            <NavLink
+              to="/predictor"
+              onPointerEnter={() => warmTool("/predictor")}
+              onFocus={() => warmTool("/predictor")}
+              className={linkClass}
+            >
               Predictor
             </NavLink>
             <button

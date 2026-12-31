@@ -1,4 +1,5 @@
 import React from "react";
+import { toolRoutes } from "./toolRoutes";
 import ReactDOM from "react-dom/client";
 import { Analytics } from "@vercel/analytics/react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -10,7 +11,7 @@ const AboutPage = React.lazy(() => import("./pages/AboutPage"));
 const BlogPage = React.lazy(() => import("./pages/BlogPage"));
 const BlogPostPage = React.lazy(() => import("./pages/BlogPostPage"));
 const PrepPage = React.lazy(() => import("./pages/PrepPage"));
-const MatchPredictor = React.lazy(() => import("./predictor/MatchPredictor"));
+const MatchPredictor = React.lazy(toolRoutes["/predictor"]);
 const NotFoundPage = React.lazy(() => import("./pages/NotFoundPage"));
 const FreeChessGameReviewPage = React.lazy(() => import("./pages/FreeChessGameReviewPage"));
 const FreeVsChesscomPage = React.lazy(() => import("./pages/FreeVsChesscomPage"));
@@ -40,7 +41,7 @@ function RoutedErrorBoundary({ children }: { children: React.ReactNode }) {
   );
 }
 
-const FairPlay = React.lazy(() => import("./fair/FairPlay"));
+const FairPlay = React.lazy(toolRoutes["/chess-cheat-detection"]);
 
 function RouteLoading({ label }: { label: string }) {
   return (

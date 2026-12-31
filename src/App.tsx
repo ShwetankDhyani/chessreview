@@ -198,7 +198,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
     path: "/",
     title: DEFAULT_SEO.title,
     description: DEFAULT_SEO.description,
-    jsonLd: homeJsonLd(),
+    jsonLd: useMemo(() => homeJsonLd(), []),
   });
 
   const [tab, setTab] = useState<SidebarTab>("games");
@@ -2222,7 +2222,8 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
         )}
 
         <main className="flex-1 flex flex-col overflow-hidden min-h-0">
-          {/* ── Desktop board area ── */}
+          {isDesktop ? (
+          <>
           <div className="hidden lg:flex flex-1 flex-col min-h-0 overflow-hidden">
           <div className="studio-stage flex flex-1 items-center justify-center px-3 py-2 gap-3 min-h-0 overflow-hidden">
             <div className="flex items-stretch gap-2 max-h-full">
@@ -2475,10 +2476,10 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
             />
           )}
 
-          {/* ── Mobile: one shell for Games / Moves / Review (shared header padding) ── */}
+          </>
+          ) : (
           <div className="lg:hidden flex flex-col flex-1 min-h-0 overflow-hidden">
             {/* Keep GameList mounted off-tab so profile switches still fetch games. */}
-            {!isDesktop && (
             <div
               className={`flex-1 min-h-0 overflow-hidden flex flex-col bg-chess-sidebar ${
                 tab === "games" ? "" : "hidden"
@@ -2502,7 +2503,6 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
                 />
               </div>
             </div>
-            )}
 
             <div
               className={`flex-1 overflow-y-auto min-h-0 page-inline-pad pt-2 mobile-review-scroll ${
@@ -2662,7 +2662,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
                 />
               )}
                 </div>
-              ) : (
+              ) : tab === "moves" ? (
                 <MobileGameHero
                   boardWidth={boardWidth}
                   boardOrientation={boardFlipped ? "black" : "white"}
@@ -2673,7 +2673,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
                   hasGame={false}
                   platformHint={gamePlatform}
                 />
-              )}
+              ) : null}
             </div>
             {moves.length > 0 && (
               <div
@@ -2707,6 +2707,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
             )}
             </div>
           </div>
+          )}
         </main>
       </div>
 

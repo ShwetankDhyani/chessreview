@@ -1,8 +1,11 @@
 import { Outlet, useLocation } from "react-router-dom";
-import App from "../App";
+import { lazy, useEffect, useState } from "react";
+import { toolRoutes } from "../toolRoutes";
 import { TestingModeBanner } from "./TestingModeBanner";
 import { CoffeeClippy } from "./CoffeeClippy";
 import { FloatingToolbox } from "./FloatingToolbox";
+
+const App = lazy(toolRoutes["/"]);
 
 /**
  * Keeps the review app mounted when visiting Blog / Privacy / About / Share
@@ -13,6 +16,11 @@ export function UserShell() {
   const { pathname } = useLocation();
   const normalized = pathname.replace(/\/$/, "") || "/";
   const onReview = normalized === "/";
+
+  const [visitedReview, setVisitedReview] = useState(onReview);
+  useEffect(() => {
+    if (onReview) setVisitedReview(true);
+  }, [onReview]);
 
   return (
     <>
@@ -25,7 +33,7 @@ export function UserShell() {
           className={onReview ? "h-full min-h-0" : "hidden"}
           aria-hidden={!onReview}
         >
-          <App isCovered={!onReview} />
+          {(onReview || visitedReview) && <App isCovered={!onReview} />}
         </div>
         {!onReview ? (
           <div className="spa-panel-enter min-h-0 h-full">
