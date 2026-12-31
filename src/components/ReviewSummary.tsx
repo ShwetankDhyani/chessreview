@@ -496,6 +496,7 @@ export const ReviewSummaryPanel: React.FC<ReviewSummaryProps> = ({
 
       <ReviewSection title="Improve what this game showed">
         <ReviewRecommendation
+          className="summary-recommendation"
           summary={summary}
           moves={moves}
         />
