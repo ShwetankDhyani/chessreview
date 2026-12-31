@@ -375,7 +375,7 @@ export const MoveReviewPanel: React.FC<MoveReviewPanelProps> = ({
 
   if (!move) {
     return (
-      <div className="flex flex-col items-center justify-center flex-1 text-chess-muted text-xs gap-2 p-6 text-center">
+      <div className="coach-empty flex flex-col items-center justify-center flex-1 text-chess-muted text-xs gap-2 p-6 text-center">
         <CoachIcon color="#6daa6d" size={36} />
         <p>Select a move to see coach notes, eval, and engine lines.</p>
       </div>

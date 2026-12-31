@@ -1968,56 +1968,6 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
       )}
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* ── Mobile bottom tab bar ── */}
-        {/* Rendered inside the sidebar on desktop; on mobile it's a fixed bottom bar */}
-        <div
-          className="mobile-bottom-nav lg:hidden fixed left-0 right-0 z-50 border-t border-chess-hairline bg-chess-panel/95 backdrop-blur-md shadow-elev-up"
-          style={{ bottom: 0, paddingBottom: "var(--mobile-safe-bottom)" }}
-        >
-          <div className="page-inline-pad flex h-[var(--mobile-tab-bar-h)]">
-          {(["games", "moves", "review"] as SidebarTab[]).map((t) => {
-            const isActive = tab === t;
-            const label = t === "games" ? "Games" : t === "moves" ? "Moves" : "Review";
-            const icon =
-              t === "games" ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="6" width="18" height="14" rx="2" />
-                  <path d="M3 10h18" />
-                  <path d="M8 6V4M16 6V4" />
-                </svg>
-              ) : t === "moves" ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M14 3l-1 2-2 .5L13 8l-1 3 3-1.5L18 11l-.5-3 2-2-3-.3L14 3z M11 13l-2 2-3 .5 2 2.5-1 3 3-1.5 3 1.5-1-3 2-2.5-3-.5-2-2z" />
-                </svg>
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 21V10M9 21V4M15 21v-8M21 21V8" />
-                </svg>
-              );
-            return (
-              <button
-                key={t}
-                onClick={() => {
-                  hapticSelection();
-                  setTab(t);
-                }}
-                className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 px-2 transition-all duration-200 ease-soft active:scale-[0.97] ${
-                  isActive
-                    ? "text-chess-accent"
-                    : "text-chess-muted hover:text-chess-subtext"
-                }`}
-              >
-                {isActive && (
-                  <span className="absolute top-0 inset-x-6 h-0.5 rounded-b bg-chess-accent" />
-                )}
-                {icon}
-                <span className={`text-[10px] uppercase tracking-[0.09em] ${isActive ? "font-bold" : "font-semibold"}`}>{label}</span>
-              </button>
-            );
-          })}
-          </div>
-        </div>
-
         {/* Sidebar — desktop only (avoid duplicate GameList fetch on mobile) */}
         {isDesktop && (
         <aside aria-label="Game workspace" className="workspace-sidebar w-80 lg:w-[22rem] flex-shrink-0 bg-chess-sidebar/95 border-r border-chess-hairline flex flex-col overflow-hidden shadow-elev-1">
@@ -2484,7 +2434,6 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
               className={`flex-1 min-h-0 overflow-hidden flex flex-col bg-chess-sidebar ${
                 tab === "games" ? "" : "hidden"
               }`}
-              style={{ paddingBottom: "var(--mobile-chrome-bottom)" }}
               aria-hidden={tab !== "games"}
             >
               {showWelcome && !pgn && tab === "games" && (
@@ -2508,7 +2457,6 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
               className={`flex-1 overflow-y-auto min-h-0 page-inline-pad pt-2 mobile-review-scroll ${
                 tab === "review" ? "" : "hidden"
               }`}
-              style={{ paddingBottom: "var(--mobile-chrome-bottom)" }}
             >
                 <div className="w-full">
                 {summary ? (
@@ -2546,7 +2494,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
               </div>
 
             <div
-              className={`flex flex-col flex-1 min-h-0 overflow-hidden ${
+              className={`flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-contain ${
                 tab === "moves" ? "" : "hidden"
               }`}
             >
@@ -2677,8 +2625,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
             </div>
             {moves.length > 0 && (
               <div
-                className="flex-1 min-h-0 overflow-y-auto overscroll-contain mobile-review-scroll mobile-coach-pane page-inline-pad border-t border-chess-border/40"
-                style={{ paddingBottom: "var(--mobile-chrome-bottom)" }}
+                className="flex-1 min-h-0 overflow-y-auto mobile-review-scroll mobile-coach-pane page-inline-pad border-t border-chess-border/40"
               >
                 {saveReviewMessage && (
                   <p className="text-[10px] text-chess-subtext text-center pt-2 pb-1">
@@ -2710,6 +2657,55 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
           )}
         </main>
       </div>
+
+        <div
+          className="mobile-bottom-nav lg:hidden relative shrink-0 z-40 border-t border-chess-hairline bg-chess-panel/95 backdrop-blur-md shadow-elev-up"
+          style={{ paddingBottom: "var(--mobile-safe-bottom)" }}
+        >
+          <div className="grid grid-cols-3 h-[var(--mobile-tab-bar-h)]">
+          {(["games", "moves", "review"] as SidebarTab[]).map((t) => {
+            const isActive = tab === t;
+            const label = t === "games" ? "Games" : t === "moves" ? "Moves" : "Review";
+            const icon =
+              t === "games" ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="6" width="18" height="14" rx="2" />
+                  <path d="M3 10h18" />
+                  <path d="M8 6V4M16 6V4" />
+                </svg>
+              ) : t === "moves" ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M14 3l-1 2-2 .5L13 8l-1 3 3-1.5L18 11l-.5-3 2-2-3-.3L14 3z M11 13l-2 2-3 .5 2 2.5-1 3 3-1.5 3 1.5-1-3 2-2.5-3-.5-2-2z" />
+                </svg>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 21V10M9 21V4M15 21v-8M21 21V8" />
+                </svg>
+              );
+            return (
+              <button
+                key={t}
+                aria-pressed={isActive}
+                onClick={() => {
+                  hapticSelection();
+                  setTab(t);
+                }}
+                className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 px-2 transition-all duration-200 ease-soft active:scale-[0.97] ${
+                  isActive
+                    ? "text-chess-accent"
+                    : "text-chess-muted hover:text-chess-subtext"
+                }`}
+              >
+                {isActive && (
+                  <span className="absolute top-0 left-1/2 w-9 -translate-x-1/2 h-0.5 rounded-b bg-chess-accent" />
+                )}
+                {icon}
+                <span className={`text-[10px] uppercase tracking-[0.09em] ${isActive ? "font-bold" : "font-semibold"}`}>{label}</span>
+              </button>
+            );
+          })}
+          </div>
+        </div>
 
       <SiteFooter hideOnMobile />
 

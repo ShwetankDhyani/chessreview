@@ -1,3 +1,4 @@
+import { MobileTools } from "./FloatingToolbox";
 import { Crest } from "./StudioArt";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -6,7 +7,7 @@ function BrandMark() {
   return (
     <>
       <span className="brand-crest"><Crest /></span>
-      <span className="min-w-0 font-extrabold tracking-[-0.03em] leading-none inline-flex items-baseline text-[16px] sm:text-[18px]">
+      <span className="brand-wordmark min-w-0 font-extrabold tracking-[-0.03em] leading-none inline-flex items-baseline text-[16px] sm:text-[18px]">
         <span className="text-chess-text">Chess</span>
         <span className="cr-text-gradient ml-0.5">Review</span>
         <span className="brand-domain ml-0.5 text-chess-muted font-semibold text-[10px] sm:text-[11px] tracking-normal">
@@ -69,6 +70,7 @@ export function SiteBrandBar({
 
       <div className="flex flex-shrink-0 items-center gap-1 sm:gap-2">
         {trailing}
+        <MobileTools />
       </div>
     </header>
   );

@@ -153,7 +153,7 @@ export function MobileBoardShell({
 
   useEffect(() => {
     if (!showTapHint || !canNavigate) return;
-    const t = window.setTimeout(() => setShowTapHint(false), 10000);
+    const t = window.setTimeout(() => setShowTapHint(false), 3200);
     return () => window.clearTimeout(t);
   }, [showTapHint, canNavigate]);
 
@@ -163,8 +163,8 @@ export function MobileBoardShell({
 
   const emphasizeZones = showTapHint && canNavigate;
   const hintCopy = !canPrev && canNext
-    ? "Tap the right edge › to play the next move"
-    : "Tap the left / right edges to browse moves";
+    ? "Tap the right edge to advance"
+    : "Tap either edge to browse moves";
 
   return (
     <div className="relative w-full flex justify-center mobile-board-shell">

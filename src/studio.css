@@ -438,11 +438,6 @@ nav.cr-toolbox.is-minimized {
     padding-inline: 5px;
   }
 }
-@media (max-width: 1023px) {
-  nav.cr-toolbox:not(.is-positioned) {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-  }
-}
 
 /* Player matchup and opponent prep */
 .mp .mp-hero,
@@ -708,32 +703,30 @@ main.fp form label {
   }
 }
 @media (max-width: 1023px) {
-  .mobile-bottom-nav > .page-inline-pad {
-    padding-left: calc(100px + env(safe-area-inset-left, 0px));
+  nav.cr-toolbox { display: none; }
+  .mobile-bottom-nav {
+    padding-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   }
-  nav.cr-toolbox[data-review="true"]:not(.is-positioned) {
-    left: calc(7px + env(safe-area-inset-left, 0px));
-    bottom: calc(8px + var(--mobile-safe-bottom));
-    z-index: 51;
-    flex-direction: column-reverse;
-  }
-  nav.cr-toolbox[data-review="true"].is-minimized:not(.is-positioned) {
-    padding: 3px;
-  }
-  nav.cr-toolbox[data-review="true"].is-scrolling:not(.is-positioned) {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  nav.cr-toolbox[data-review="false"]:not(.is-positioned) {
-    left: auto;
-    right: calc(12px + env(safe-area-inset-right, 0px));
-    top: calc(var(--testing-banner-h, 0px) + 4px);
-    bottom: auto;
-    z-index: 51;
-  }
-  nav.cr-toolbox[data-review="false"].is-minimized:not(.is-positioned) {
+  .mobile-tools .cr-toolbox-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 7px);
+    width: 164px;
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    border: 1px solid #42535f;
+    border-radius: 12px;
+    background: #16212b;
+    box-shadow: 0 10px 30px #03070e66;
     padding: 4px;
   }
+  .mobile-tools .cr-toolbox-link { height: 44px; justify-content: start; gap: 9px; }
+  .mobile-tools .cr-toolbox-link svg { height: 18px; }
+}
+@media (max-width: 350px) {
+  .site-brand-header { gap: 3px; padding-inline: 8px; }
+  .site-brand-header .brand-wordmark { font-size: 14px; }
+  .site-brand-header .brand-crest { width: 24px; height: 24px; }
 }
 
 /* Leave the import action visible at common laptop heights. */
@@ -910,9 +903,15 @@ main.fp form label {
   }
 }
 
-@media (min-width: 768px) and (max-width: 1023px) {
-  nav.cr-toolbox[data-review="false"]:not(.is-positioned) {
-    right: auto;
-    left: calc(50% - 48px);
-  }
+@media (max-width: 350px) {
+  .game-browser .mobile-chip { padding-inline: 6px; }
+}
+@media (max-height: 650px) and (max-width: 1023px) {
+  .mobile-coach-pane .coach-empty { flex-direction: row; padding: 12px 4px; text-align: left; }
+  .mobile-coach-pane .coach-empty > :first-child { flex-shrink: 0; }
+}
+/* Allow the filters to scroll away when a short viewport leaves no space for games. */
+@media (max-height: 500px) and (max-width: 1023px) {
+  .game-browser.mobile-surface { overflow-y: auto; }
+  .game-browser > .mobile-surface-list { flex: none; overflow: visible; }
 }
