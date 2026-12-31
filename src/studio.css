@@ -915,3 +915,8 @@ main.fp form label {
   .game-browser.mobile-surface { overflow-y: auto; }
   .game-browser > .mobile-surface-list { flex: none; overflow: visible; }
 }
+
+/* If the wide-screen card is dismissed or cannot fit, keep the sidebar recommendation. */
+.review-workspace:has(.study-companion) .workspace-sidebar .summary-recommendation {
+  display: none;
+}

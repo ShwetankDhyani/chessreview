@@ -1967,7 +1967,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
         </div>
       )}
 
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="review-workspace flex flex-1 min-h-0 overflow-hidden">
         {/* Sidebar — desktop only (avoid duplicate GameList fetch on mobile) */}
         {isDesktop && (
         <aside aria-label="Game workspace" className="workspace-sidebar w-80 lg:w-[22rem] flex-shrink-0 bg-chess-sidebar/95 border-r border-chess-hairline flex flex-col overflow-hidden shadow-elev-1">
@@ -2405,11 +2405,9 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
                 </div>
               )}
 
-              {/* Study companion — fills open desktop space with inspiring quotes & curated picks (hidden on review tab to avoid duplicate cards) */}
-              {tab !== "review" && showStudyCompanion && (
-                <div className="flex ml-3">
-                  <DesktopStudyCompanion summary={summary} moves={moves} />
-                </div>
+              {/* Changing sidebar tabs must not recenter the board and coach. */}
+              {showStudyCompanion && (
+                <DesktopStudyCompanion className="study-companion ml-3" summary={summary} moves={moves} />
               )}
             </div>
           </div>
