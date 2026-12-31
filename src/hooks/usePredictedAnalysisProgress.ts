@@ -88,7 +88,9 @@ export function usePredictedAnalysisProgress(
     };
 
     tick();
-    const id = window.setInterval(tick, 120);
+    // Engine checkpoints update immediately. Only the ETA needs a clock.
+    if (rawPercent >= 90) return;
+    const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, [state, rawPercent, startedAt, plies, depth, timingModel]);
 

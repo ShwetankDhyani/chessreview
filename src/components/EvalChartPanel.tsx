@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { AnalyzedMove } from "../types";
-import { EvalChart } from "./EvalChart";
 import { hapticSelection } from "../utils/chessSounds";
+
+const loadChart = () => import("./EvalChart").then(({ EvalChart }) => ({ default: EvalChart }));
+const EvalChart = lazy(loadChart);
 
 interface EvalChartPanelProps {
   moves: AnalyzedMove[];
@@ -36,6 +38,12 @@ export function EvalChartPanel({
     onOpenChange?.(next);
   };
 
+  const chart = open && (
+    <Suspense fallback={<span role="status" className="text-xs text-chess-muted">Loading graph…</span>}>
+      <EvalChart moves={moves} currentMoveIndex={currentMoveIndex} onMoveSelect={onMoveSelect} />
+    </Suspense>
+  );
+
   if (docked || integrated) {
     return (
       <div
@@ -58,13 +66,7 @@ export function EvalChartPanel({
           className="overflow-hidden transition-[height] duration-300 ease-soft"
           style={{ height: open ? "4.5rem" : "0px" }}
         >
-          {open && (
-            <EvalChart
-              moves={moves}
-              currentMoveIndex={currentMoveIndex}
-              onMoveSelect={onMoveSelect}
-            />
-          )}
+          {chart}
         </div>
       </div>
     );
@@ -92,13 +94,7 @@ export function EvalChartPanel({
           open ? "h-14" : "h-0"
         }`}
       >
-        {open && (
-          <EvalChart
-            moves={moves}
-            currentMoveIndex={currentMoveIndex}
-            onMoveSelect={onMoveSelect}
-          />
-        )}
+        {chart}
       </div>
     </div>
   );

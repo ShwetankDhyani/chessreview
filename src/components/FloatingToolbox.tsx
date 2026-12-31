@@ -1,5 +1,6 @@
 import { StudioIcon } from "./StudioArt";
 import { useEffect, useRef, useState } from "react";
+import { warmTool } from "../toolRoutes";
 import { Link, useLocation } from "react-router-dom";
 import { hapticTap } from "../utils/chessSounds";
 import { safeGetItem, safeSetItem } from "../utils/safeStorage";
@@ -304,6 +305,8 @@ export function FloatingToolbox() {
                 <Link
                   key={to}
                   to={to}
+                  onPointerEnter={() => !active && warmTool(to)}
+                  onFocus={() => !active && warmTool(to)}
                   onClick={() => hapticTap()}
                   className={`cr-toolbox-link${active ? " is-active" : ""}`}
                   aria-current={active ? "page" : undefined}

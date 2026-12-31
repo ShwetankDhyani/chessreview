@@ -1,11 +1,6 @@
 import { Crest } from "../components/StudioArt";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  PrepCompareBriefVisuals,
-  PrepHeadToHeadVisuals,
-  PrepPlayerVisuals,
-} from "../components/prep/PrepFormVisuals";
 import { SiteChrome } from "../components/SiteChrome";
 import { usePageSeo } from "../hooks/usePageSeo";
 import { analyzePrepForm, recordPrepLookupCompleted } from "../utils/prepApi";
@@ -14,6 +9,11 @@ import type {
   PrepAnalyzeResponse,
   PrepPlatform,
 } from "../utils/prepTypes";
+
+const loadVisuals = () => import("../components/prep/PrepFormVisuals");
+const PrepCompareBriefVisuals = lazy(() => loadVisuals().then(m => ({ default: m.PrepCompareBriefVisuals })));
+const PrepPlayerVisuals = lazy(() => loadVisuals().then(m => ({ default: m.PrepPlayerVisuals })));
+const PrepHeadToHeadVisuals = lazy(() => loadVisuals().then(m => ({ default: m.PrepHeadToHeadVisuals })));
 
 type LinkedProfile = { name: string; platform: "chesscom" | "lichess" };
 
@@ -338,6 +338,7 @@ export default function PrepPage() {
           )}
 
           {result?.opponent && !loading ? (
+            <Suspense fallback={<p role="status">Loading charts…</p>}>
             <div className="space-y-5">
               {result.compareBrief && result.self ? (
                 <>
@@ -382,6 +383,7 @@ export default function PrepPage() {
                 </>
               )}
             </div>
+            </Suspense>
           ) : null}
         </main>
       </div>

@@ -1,5 +1,5 @@
 import { studioPieces } from "./StudioPieces";
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { memo, lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Chessboard } from "react-chessboard";
 import type { MoveClassification } from "../types";
 import { useBoardView } from "../hooks/useBoardView";
@@ -42,7 +42,7 @@ export interface ReviewChessboardProps {
   bestMove?: string;
 }
 
-export function ReviewChessboard({
+export const ReviewChessboard = memo(function ReviewChessboard({
   position,
   boardWidth,
   boardOrientation,
@@ -195,4 +195,4 @@ export function ReviewChessboard({
       </div>
     </div>
   );
-}
+});
