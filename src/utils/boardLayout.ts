@@ -3,14 +3,14 @@ export const DESKTOP_LAYOUT = {
   header: 52,
   /** SiteFooter (`--site-footer`) on desktop */
   footer: 40,
-  evalGraphBar: 30,
+  evalGraphBar: 38,
   evalGraphChart: 56,
   /** Main column py + gaps around the board stack */
-  verticalPad: 20,
+  verticalPad: 28,
   /** Top + bottom PlayerTag rows */
-  playerRows: 52,
+  playerRows: 64,
   /** Reanalyze / save / export row under the board */
-  reviewActions: 36,
+  reviewActions: 48,
   /** Matches `aside` `lg:w-[22rem]` */
   sidebar: 352,
   /** Matches coach `xl:w-72` (use larger so board never clips it) */
@@ -72,7 +72,7 @@ export function computeDesktopBoardSize(
     evalH -
     DESKTOP_LAYOUT.verticalPad -
     DESKTOP_LAYOUT.playerRows -
-    DESKTOP_LAYOUT.reviewActions;
+    (opts.hasAnalyzedMoves ? DESKTOP_LAYOUT.reviewActions : 0);
   const size = Math.floor(Math.min(maxW, maxH));
   return Math.max(280, Math.min(size, DESKTOP_LAYOUT.maxBoard));
 }

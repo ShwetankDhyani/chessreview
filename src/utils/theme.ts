@@ -7,13 +7,13 @@ export const THEME_STORAGE_KEY = "chessreview-theme";
 const THEME_CHANGE_EVENT = "chessreview-theme-change";
 
 export const THEME_BROWSER_COLORS: Record<SiteTheme, string> = {
-  default: "#312e2b",
+  default: "#202a34",
   "liquid-glass": "#121412",
 };
 
 /**
  * Get current theme from safe storage or default.
- * Defaults to 'default' (Chess.com warm dark theme).
+ * Defaults to 'default' (Studio dark theme).
  */
 export function getTheme(): SiteTheme {
   const saved = safeGetItem(THEME_STORAGE_KEY);

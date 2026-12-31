@@ -1,3 +1,4 @@
+import { StudioIcon } from "./components/StudioArt";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { AnalyzeBoardStack } from "./components/AnalyzeBoardStack";
 import { MoveList } from "./components/MoveList";
@@ -364,6 +365,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
 
       const safeToAnimate =
         animate &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
         canAnimateBoardStep(lastRenderedFenRef.current, fen, highlight);
 
       currentFenRef.current = fen;
@@ -1736,7 +1738,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
 
   const analyzingReplayPly =
     replayFrames.length > 0
-      ? progressToReplayPly(progressPercent, 100, replayFrames.length)
+      ? progressToReplayPly(progressPercent, 88, replayFrames.length)
       : -1;
   const analyzingMoveSan =
     analyzingReplayPly >= 0 ? replayFrames[analyzingReplayPly]?.san : undefined;
@@ -1812,7 +1814,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
     active: isAnalyzing,
     replayFrames,
     progressDone: progressPercent,
-    progressTotal: 100,
+    progressTotal: 88,
     setBoardToFen,
     clearBoardTimers,
     setMoveAnim,
@@ -2037,6 +2039,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
                       : "text-chess-muted font-medium hover:text-chess-text hover:bg-white/[0.03]"
                   }`}
                 >
+                  <StudioIcon name={t} />
                   {t === "games" ? "Games" : t === "moves" ? "Moves" : "Review"}
                 </button>
               );
@@ -2221,7 +2224,7 @@ export default function App({ isCovered = false }: { isCovered?: boolean }) {
         <main className="flex-1 flex flex-col overflow-hidden min-h-0">
           {/* ── Desktop board area ── */}
           <div className="hidden lg:flex flex-1 flex-col min-h-0 overflow-hidden">
-          <div className="flex flex-1 items-center justify-center px-3 py-2 gap-3 min-h-0 overflow-hidden">
+          <div className="studio-stage flex flex-1 items-center justify-center px-3 py-2 gap-3 min-h-0 overflow-hidden">
             <div className="flex items-stretch gap-2 max-h-full">
               <div className="relative flex flex-col gap-1">
                 {isAnalyzing && replayFrames.length > 0 ? (

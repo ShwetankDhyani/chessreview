@@ -1,3 +1,4 @@
+import { studioPieces } from "./StudioPieces";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Chessboard } from "react-chessboard";
 import type { MoveClassification } from "../types";
@@ -153,9 +154,10 @@ export function ReviewChessboard({
           boardWidth={renderedWidth}
           boardOrientation={boardOrientation}
           arePiecesDraggable={false}
-          showBoardNotation={false}
-          customDarkSquareStyle={{ backgroundColor: "#769656" }}
-          customLightSquareStyle={{ backgroundColor: "#eeeed2" }}
+          customPieces={studioPieces}
+          showBoardNotation={true}
+          customDarkSquareStyle={{ backgroundColor: "#57917d" }}
+          customLightSquareStyle={{ backgroundColor: "#e6ecdc" }}
           customSquareStyles={squareStyles}
         />
         {lastMoveHighlight ? (

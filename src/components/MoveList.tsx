@@ -298,8 +298,9 @@ const MoveToken = React.forwardRef<HTMLButtonElement, MoveTokenProps>(
               })()}`
             : undefined
         }
+        aria-current={isActive ? "step" : undefined}
         className={`
-          flex-1 flex items-center gap-1 px-2 py-1 rounded text-sm font-mono
+          studio-move flex-1 flex items-center gap-1 px-2 py-1 rounded text-sm font-mono
           transition-all duration-100 text-left
           ${isActive
             ? "bg-chess-hover text-chess-text font-semibold ring-1 ring-inset ring-white/10"

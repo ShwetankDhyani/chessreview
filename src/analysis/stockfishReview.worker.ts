@@ -1,7 +1,6 @@
 /**
- * Stockfish WASM worker (public/stockfish.js) with MultiPV + WDL when available.
+ * Browser Stockfish adapter with MultiPV and WDL when available.
  */
-declare function importScripts(...urls: string[]): void;
 
 import { parseInfoLine } from "./uciParser";
 import { wdlToWhitePerspective } from "./wdl";
@@ -43,7 +42,8 @@ let currentId: string | null = null;
 let currentFen = "";
 let currentMultiPv = 3;
 let engineReady = false;
-let loaded = false;
+let engine: Worker | undefined;
+let unavailable = false;
 let sendToEngine: (cmd: string) => void = () => {};
 let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -92,6 +92,7 @@ function resetLineState(multiPv: number) {
 
 function handleOutput(line: string) {
   if (line === "readyok") {
+    if (!engineReady) clearWatchdog();
     engineReady = true;
     flush();
     return;
@@ -124,8 +125,9 @@ function handleOutput(line: string) {
     }
 
     if (line.includes("depth 0") && (line.includes("score mate 0") || line.includes("score cp 0"))) {
+      const id = currentId;
       setTimeout(() => {
-        if (currentId) {
+        if (currentId === id) {
           finishCurrent([], 0);
         }
       }, 100);
@@ -191,7 +193,10 @@ function flush() {
         });
       }
     }
+    // Never attribute a late bestmove to the next queued position.
+    disconnect();
     finishCurrent(lines, Math.max(...lines.map((l) => l.depth), 0));
+    if (queue.size) loadStockfish();
   }, 15_000);
 
   sendToEngine(`setoption name MultiPV value ${req.multiPv}`);
@@ -200,40 +205,45 @@ function flush() {
   sendToEngine(`go depth ${req.depth}`);
 }
 
+function disconnect() {
+  clearWatchdog();
+  engineReady = false;
+  engine?.terminate();
+  engine = undefined;
+}
+
+function engineFailed() {
+  disconnect();
+  unavailable = true;
+  currentId = null;
+  for (const [id, req] of queue) req.resolve({ id, depth: 0, lines: [] });
+  queue.clear();
+}
+
+// This adapter is an ES module. Stockfish needs a classic worker with its
+// own message port so UCI strings never enter the review request queue.
 function loadStockfish() {
-  if (loaded) return;
-  loaded = true;
-
+  if (engine) return;
+  if (unavailable) return engineFailed();
   try {
-    const origin = self.location?.origin ?? "";
-    importScripts(`${origin}/stockfish.js`);
+    const child = new Worker(
+      typeof WebAssembly === "object" ? "/fair-engine/stockfish.wasm.js" : "/stockfish.js",
+    );
+    engine = child;
+    child.onmessage = ({ data }) => {
+      if (engine === child && typeof data === "string") handleOutput(data.trim());
+    };
+    child.onerror = (event) => {
+      event.preventDefault();
+      if (engine === child) engineFailed();
+    };
+    watchdogTimer = setTimeout(engineFailed, 15_000);
+    sendToEngine = (cmd) => child.postMessage(cmd);
+    sendToEngine("uci");
+    sendToEngine("isready");
   } catch {
-    for (const [id, req] of queue) {
-      req.resolve({ id, depth: 0, lines: [] });
-    }
-    queue.clear();
-    return;
+    engineFailed();
   }
-
-  sendToEngine = (cmd: string) => {
-    (self as unknown as { postMessage: (s: string) => void }).postMessage(cmd);
-  };
-
-  (self as unknown as { onmessage: ((e: MessageEvent) => void) | null }).onmessage = (
-    e: MessageEvent
-  ) => {
-    const data = e.data;
-    if (typeof data === "string") {
-      handleOutput(data);
-    } else if (data && typeof data === "object" && "id" in data) {
-      enqueue(data as AnalyzeRequest);
-    }
-  };
-
-  sendToEngine("uci");
-  sendToEngine("setoption name MultiPV value 3");
-  sendToEngine("setoption name UCI_ShowWDL value true");
-  sendToEngine("isready");
 }
 
 const mainPostMessage = self.postMessage.bind(self);

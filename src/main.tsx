@@ -25,6 +25,7 @@ import { AppCrashScreen } from "./components/AppCrashScreen";
 import { installGlobalErrorHandlers } from "./utils/globalErrorHandlers";
 import { initTheme } from "./utils/theme";
 import "./index.css";
+import "./studio.css";
 
 installGlobalErrorHandlers();
 initTheme();
@@ -54,7 +55,7 @@ function RouteLoading({ label }: { label: string }) {
         </span>
         <p className="text-lg font-bold tracking-tight text-chess-text">{label}</p>
         <span className="h-[3px] w-32 overflow-hidden rounded-full bg-chess-accent/20">
-          <span className="block h-full w-1/2 animate-pulse rounded-full bg-chess-accent" />
+          <span className="block h-full w-1/2 studio-loader rounded-full bg-chess-accent" />
         </span>
       </div>
     </div>

@@ -1,8 +1,4 @@
-import {
-  evaluateFensBatch,
-  evaluateFen,
-  isNativeEngineActive,
-} from "../engine/evaluationService";
+import { evaluateFensBatch } from "../engine/evaluationService";
 import type { EvalResult } from "../types";
 import type { PositionAnalysis, MultiPvLine } from "./types";
 
@@ -45,36 +41,15 @@ function withFullDepthMeta(ev: EvalResult, requestedDepth: number): EvalResult {
 export async function buildBatchPositionCache(
   fens: string[],
   depth: number,
-  onProgress?: (done: number, total: number) => void
+  onProgress?: (done: number, total: number) => void,
+  signal?: AbortSignal
 ): Promise<Map<string, PositionAnalysis>> {
   const unique = [...new Set(fens)];
   if (!unique.length) return new Map();
 
-  const evals = await evaluateFensBatch(unique, depth, onProgress);
-
-  const missing = unique.filter((fen) => {
-    const ev = evals.get(fen);
-    return !ev || !(ev.depth > 0);
-  });
-
-  // If native server is not active or down, don't stall on a sequential single-threaded
-  // fallback without MultiPV/WDL/budget. Leave positions missing so caller (buildAnalysisCache)
-  // runs fillMissingWithWasm with MultiPV 3, WDL, budget, and abort signal.
-  if (missing.length > 0 && isNativeEngineActive()) {
-    let processed = evals.size;
-    for (const fen of missing) {
-      try {
-        const fallback = await evaluateFen(fen, depth);
-        if (fallback?.depth && fallback.depth > 0) {
-          evals.set(fen, fallback);
-        }
-      } catch {
-        /* leave missing — caller decides WASM / fail */
-      }
-      processed++;
-      onProgress?.(processed, unique.length);
-    }
-  }
+  // Required misses go directly to the bounded local pass. Retrying every
+  // missing FEN serially over HTTP could block the whole review for minutes.
+  const evals = await evaluateFensBatch(unique, depth, onProgress, signal);
 
   const cache = new Map<string, PositionAnalysis>();
   for (const [fen, ev] of evals) {

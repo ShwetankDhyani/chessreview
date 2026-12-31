@@ -69,13 +69,15 @@ export function BoardArrowOverlay({
 
   return (
     <svg
-      className="absolute left-0 top-0 pointer-events-none z-20"
+      key={`${from}-${to}-${variant}`}
+      className="studio-arrow absolute left-0 top-0 pointer-events-none z-20"
       width={boardWidth}
       height={boardWidth}
       viewBox={`0 0 ${boardWidth} ${boardWidth}`}
       aria-hidden
     >
       <line
+        pathLength={1}
         x1={x1}
         y1={y1}
         x2={baseX}

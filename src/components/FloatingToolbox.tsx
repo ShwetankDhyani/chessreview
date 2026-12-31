@@ -1,3 +1,4 @@
+import { StudioIcon } from "./StudioArt";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { hapticTap } from "../utils/chessSounds";
@@ -137,8 +138,15 @@ export function FloatingToolbox() {
         return c.x === curr.x && c.y === curr.y ? curr : c;
       });
     };
+    const narrow = window.matchMedia("(max-width: 1023px)");
+    const onBreakpoint = () =>
+      setMinimized(narrow.matches || safeGetItem(MINIMIZED_KEY) === "1");
+    narrow.addEventListener("change", onBreakpoint);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      narrow.removeEventListener("change", onBreakpoint);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   // Fade gently while scrolling; auto-collapse on narrow screens.
@@ -194,6 +202,9 @@ export function FloatingToolbox() {
       d.moved = true;
       suppressClick.current = true;
       el.classList.add("is-positioned", "is-dragging");
+      // The header strip becomes a vertical palette when undocked.
+      d.w = el.offsetWidth;
+      d.h = el.offsetHeight;
       el.style.transform = `translate3d(${d.originX}px, ${d.originY}px, 0)`;
     }
     const c = clampXY(d.originX + dx, d.originY + dy, d.w, d.h);
@@ -256,6 +267,7 @@ export function FloatingToolbox() {
       className={`cr-toolbox${minimized ? " is-minimized" : ""}${
         xy ? " is-positioned" : ""
       }${scrolling ? " is-scrolling" : ""}`}
+      data-review={normalized === "/"}
       aria-label="Quick tools"
     >
       <button
@@ -296,6 +308,7 @@ export function FloatingToolbox() {
                   className={`cr-toolbox-link${active ? " is-active" : ""}`}
                   aria-current={active ? "page" : undefined}
                 >
+                  <StudioIcon name={to === "/" ? "games" : to === "/predictor" ? "predict" : "scan"} />
                   <span>{label}</span>
                   {active && <span className="cr-toolbox-dot" aria-hidden="true" />}
                 </Link>

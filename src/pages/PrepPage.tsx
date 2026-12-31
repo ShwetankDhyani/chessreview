@@ -1,3 +1,4 @@
+import { Crest } from "../components/StudioArt";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -203,7 +204,8 @@ export default function PrepPage() {
             result?.self && result?.compareBrief ? "max-w-6xl" : "max-w-5xl"
           }`}
         >
-          <header className="space-y-3 max-w-2xl">
+          <header className="prep-hero space-y-3">
+            <span className="prep-crest"><Crest /></span>
             <div className="inline-flex items-center gap-2 rounded-full border border-chess-accent/25 bg-chess-accent/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-chess-accent">
               Rematch prep
             </div>

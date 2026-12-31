@@ -8,20 +8,18 @@ const DEFAULT_DEPTH = 18;
 const DEFAULT_MULTIPV = 3;
 
 let worker: Worker | null = null;
-let multiPvConfigured = 0;
 const pending = new Map<string, (r: AnalyzeResponse) => void>();
 let idCounter = 0;
 
 /**
  * A dead worker never replies, so every in-flight request would otherwise sit
- * until its own 120s timeout — and each subsequent position would repeat that
+ * until its own timeout — and each subsequent position would repeat that
  * wait. Settle everything at once and drop the instance so the next call builds
  * a fresh worker.
  */
 function failAllPending(reason: string): void {
   const inFlight = [...pending.entries()];
   pending.clear();
-  multiPvConfigured = 0;
   try {
     worker?.terminate();
   } catch {
@@ -107,16 +105,19 @@ export async function analyzePositionMultiPv(
   if (options?.signal?.aborted) return empty;
 
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      pending.delete(id);
-      resolve(empty);
-    }, options?.timeoutMs ?? 120_000);
-
-    const onAbort = () => {
+    // The adapter already has 15s startup and search watchdogs. If neither
+    // responds, don't send the next position to the same silent worker.
+    const timer = setTimeout(onAbort, options?.timeoutMs ?? 32_000);
+    function onAbort() {
       clearTimeout(timer);
+      options?.signal?.removeEventListener("abort", onAbort);
       pending.delete(id);
+      if (!pending.size) {
+        worker?.terminate();
+        worker = null;
+      }
       resolve(empty);
-    };
+    }
     options?.signal?.addEventListener("abort", onAbort, { once: true });
 
     pending.set(id, (response) => {
@@ -139,17 +140,11 @@ export async function analyzePositionMultiPv(
 
     const w = getWorker();
     if (!w) {
-      clearTimeout(timer);
-      pending.delete(id);
-      resolve(empty);
+      onAbort();
       return;
     }
 
     try {
-      if (multiPv !== multiPvConfigured) {
-        w.postMessage(`setoption name MultiPV value ${multiPv}`);
-        multiPvConfigured = multiPv;
-      }
       w.postMessage({ id, fen, depth, multiPv });
     } catch {
       clearTimeout(timer);

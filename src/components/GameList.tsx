@@ -1,3 +1,4 @@
+import { StudioIcon } from "./StudioArt";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import type { GameListItem } from "../types";
 import {
@@ -820,13 +821,13 @@ export const GameList: React.FC<GameListProps> = ({
               )}
               <div className="mobile-surface-section py-2">
                 <p className="text-xs font-semibold text-chess-subtext mb-2">
-                  Paste a game link
+                  <StudioIcon name="link" /> Paste a game link
                 </p>
                 <GameUrlImport onImported={onGameSelect} compact />
               </div>
               <div className="mobile-surface-section flex flex-col py-3">
                 <p className="text-xs font-semibold text-chess-subtext mb-2">
-                  Or use PGN notation
+                  <StudioIcon name="file" /> Or use PGN notation
                 </p>
                 <PgnPastePanel onLoad={onGameSelect} compact />
               </div>

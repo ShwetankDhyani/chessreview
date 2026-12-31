@@ -9,9 +9,9 @@ export const EVAL_SERVER_URL = (
 const LOCAL_SERVER = EVAL_SERVER_URL;
 const HEALTH_TIMEOUT_MS = 8000;
 const EVAL_TIMEOUT_MS = 45000;
-const BATCH_TIMEOUT_MS = 600_000;
-/** Match server STOCKFISH_MAX_BATCH default — fewer tunnel round-trips */
-const BATCH_CHUNK_SIZE = 128;
+const BATCH_TIMEOUT_MS = 45_000;
+/** Keep enough work for parallel workers while returning regular checkpoints. */
+const BATCH_CHUNK_SIZE = 16;
 const PROBE_UP_TTL_MS = 45_000;
 const PROBE_DOWN_RETRY_MS = 6_000;
 
@@ -31,11 +31,11 @@ export function getEvalBackend(): "native" | "cloud" | "browser" | "unavailable"
   return "cloud";
 }
 
-async function probeLocalServer(): Promise<boolean> {
+async function probeLocalServer(signal?: AbortSignal): Promise<boolean> {
   if (!LOCAL_SERVER) return false;
   try {
     const res = await fetch(`${LOCAL_SERVER}/health`, {
-      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+      signal: requestDeadline(HEALTH_TIMEOUT_MS, signal),
       cache: "no-store",
     });
     if (!res.ok) return false;
@@ -46,7 +46,7 @@ async function probeLocalServer(): Promise<boolean> {
   }
 }
 
-async function ensureLocalServer(force = false): Promise<boolean> {
+async function ensureLocalServer(force = false, signal?: AbortSignal): Promise<boolean> {
   if (!LOCAL_SERVER) return false;
   const now = Date.now();
   if (!force) {
@@ -56,7 +56,8 @@ async function ensureLocalServer(force = false): Promise<boolean> {
     }
   }
   lastProbeMs = now;
-  const ok = await probeLocalServer();
+  const ok = await probeLocalServer(signal);
+  if (signal?.aborted) return false;
   probeState = ok ? "up" : "down";
   nativeEngineExclusive = ok;
   if (ok) {
@@ -85,29 +86,35 @@ function rawToEvalResult(data: {
   };
 }
 
-/** Batch eval via laptop server — one HTTP round-trip per chunk (fast over tunnel). */
+function requestDeadline(ms: number, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(ms);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 export async function evaluateFensBatch(
   fens: string[],
   depth = 16,
-  onProgress?: (done: number, total: number) => void
+  onProgress?: (done: number, total: number) => void,
+  signal?: AbortSignal
 ): Promise<Map<string, EvalResult>> {
   const out = new Map<string, EvalResult>();
   if (!LOCAL_SERVER || fens.length === 0) return out;
 
-  const up = await ensureLocalServer();
+  const up = await ensureLocalServer(false, signal);
   if (!up) return out;
 
   const unique = [...new Set(fens)];
   let done = 0;
 
   for (let i = 0; i < unique.length; i += BATCH_CHUNK_SIZE) {
+    if (signal?.aborted) break;
     const chunk = unique.slice(i, i + BATCH_CHUNK_SIZE);
     try {
       const res = await fetch(`${LOCAL_SERVER}/eval/batch`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fens: chunk, depth }),
-        signal: AbortSignal.timeout(BATCH_TIMEOUT_MS),
+        signal: requestDeadline(BATCH_TIMEOUT_MS, signal),
         cache: "no-store",
       });
       if (!res.ok) {
@@ -132,7 +139,7 @@ export async function evaluateFensBatch(
         const ev = rawToEvalResult(row);
         if (ev) out.set(fen, ev);
       }
-      done += chunk.length;
+      done = out.size;
       onProgress?.(done, unique.length);
     } catch {
       probeState = "unknown";
@@ -140,7 +147,7 @@ export async function evaluateFensBatch(
     }
   }
 
-  nativeEngineExclusive = out.size > 0;
+  if (!signal?.aborted) nativeEngineExclusive = out.size > 0 && probeState === "up";
   return out;
 }
 

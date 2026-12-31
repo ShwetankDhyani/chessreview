@@ -137,6 +137,15 @@ function Report({
   const replayGame = (game: number) =>
     replay(own.findIndex((r) => r.game === game));
   const limited = summary.tier === "limited";
+  if (!s) {
+    return (
+      <section ref={section} tabIndex={-1} className="fp-report">
+        <h1>No player moves to review</h1>
+        <p>Try a longer game or check the name in the PGN.</p>
+        <button type="button" className="fp-go" onClick={onReset}>New check</button>
+      </section>
+    );
+  }
   const playerStatus = source ? statusLabel(source.platform, playerBan) : "";
   const flaggedAccount = playerBan === "closed" || playerBan === "fair_play";
   const fairPlay = Object.entries(bans).filter(
