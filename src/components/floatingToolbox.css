@@ -151,15 +151,6 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 1023px) {
-  .cr-toolbox:not(.is-positioned) {
-    right: auto;
-    top: auto;
-    left: max(10px, env(safe-area-inset-left, 0px));
-    bottom: calc(var(--site-footer, 40px) + 56px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cr-toolbox {
     transition: none;

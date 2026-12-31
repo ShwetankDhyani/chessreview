@@ -91,12 +91,12 @@ export const EvalBar: React.FC<EvalBarProps> = ({
       </div>
       {integrated ? (
         <div
-          className="absolute left-1/2 z-20 flex -translate-x-1/2 pointer-events-none"
-          style={{ bottom: `calc(${splitFromBottom}% - 0.55rem)` }}
+          className="absolute inset-x-0 z-20 flex justify-center pointer-events-none"
+          style={{ bottom: `clamp(0px, calc(${splitFromBottom}% - 6px), 100% - 12px)` }}
           aria-hidden
         >
           <span
-            className="text-[8px] font-mono font-bold tabular-nums leading-none whitespace-nowrap px-1.5 py-0.5 rounded-full backdrop-blur-[2px]"
+            className="text-[8px] font-mono font-bold tabular-nums leading-none whitespace-nowrap px-0.5 py-0.5 rounded-full backdrop-blur-[2px]"
             style={{
               color: scoreColor,
               background: "rgba(0,0,0,0.74)",

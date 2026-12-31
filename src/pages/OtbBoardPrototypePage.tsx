@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useState } from "react";
+import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Chessboard } from "react-chessboard";
 import { BoardArrowOverlay } from "../components/BoardArrowOverlay";
 import { LastMoveSquareOverlay } from "../components/LastMoveSquareOverlay";
@@ -17,7 +17,7 @@ const DEMO_AFTER =
   "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 4 4";
 const DEMO_FROM = "f1";
 const DEMO_TO = "c4";
-const BOARD_SIZE = 360;
+const MAX_BOARD_SIZE = 360;
 const DEMO_ANIM_MS = 560;
 
 /**
@@ -31,6 +31,16 @@ export default function OtbBoardPrototypePage() {
       "Experience realistic 3D over-the-board chess reviews with luxury Staunton pieces, natural woodcraft, and orbital perspective controls on desktop and mobile.",
     path: "/otb",
   });
+
+  const stage = useRef<HTMLElement>(null);
+  const [boardSize, setBoardSize] = useState(MAX_BOARD_SIZE);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setBoardSize(Math.min(MAX_BOARD_SIZE, Math.floor(entry.contentRect.width)));
+    });
+    observer.observe(stage.current!);
+    return () => observer.disconnect();
+  }, []);
 
   const [boardView, setBoardView] = useBoardView();
   const [orientation, setOrientation] = useState<"white" | "black">("white");
@@ -72,7 +82,7 @@ export default function OtbBoardPrototypePage() {
           </p>
         </header>
 
-        <section className="otb-proto__stage" aria-label="Board preview">
+        <section ref={stage} className="otb-proto__stage" aria-label="Board preview">
           {boardView === "otb3d" ? (
             <Suspense
               fallback={
@@ -82,10 +92,10 @@ export default function OtbBoardPrototypePage() {
                 />
               }
             >
-              <div className="mx-auto" style={{ width: BOARD_SIZE }}>
+              <div className="mx-auto" style={{ width: boardSize }}>
                 <OtbChessboard3d
                   position={fen}
-                  boardWidth={BOARD_SIZE}
+                  boardWidth={boardSize}
                   boardOrientation={orientation}
                   animationDuration={animMs}
                   lastMoveHighlight={highlight}
@@ -98,11 +108,11 @@ export default function OtbBoardPrototypePage() {
           ) : (
             <div
               className="relative mx-auto"
-              style={{ width: BOARD_SIZE }}
+              style={{ width: boardSize }}
             >
               <Chessboard
                 position={fen}
-                boardWidth={BOARD_SIZE}
+                boardWidth={boardSize}
                 boardOrientation={orientation}
                 arePiecesDraggable={false}
                 showBoardNotation
@@ -127,13 +137,13 @@ export default function OtbBoardPrototypePage() {
                   <LastMoveSquareOverlay
                     from={DEMO_FROM}
                     to={DEMO_TO}
-                    boardWidth={BOARD_SIZE}
+                    boardWidth={boardSize}
                     boardOrientation={orientation}
                   />
                   <BoardArrowOverlay
                     from={DEMO_FROM}
                     to={DEMO_TO}
-                    boardWidth={BOARD_SIZE}
+                    boardWidth={boardSize}
                     boardOrientation={orientation}
                     variant="played"
                   />

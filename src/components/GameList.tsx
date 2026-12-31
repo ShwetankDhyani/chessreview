@@ -539,7 +539,7 @@ export const GameList: React.FC<GameListProps> = ({
     <div className="flex flex-col h-full min-h-0 flex-1">
       {inputVal ? (
         <div className="page-inline-pad flex flex-col flex-1 min-h-0 pt-1.5 pb-1.5">
-          <div className="mobile-surface flex flex-col flex-1 min-h-0 w-full overflow-hidden">
+          <div className="game-browser mobile-surface flex flex-col flex-1 min-h-0 w-full overflow-hidden">
             <div className="mobile-surface-section flex-shrink-0 py-2">
               <GameUrlImport onImported={onGameSelect} compact />
             </div>
@@ -652,7 +652,7 @@ export const GameList: React.FC<GameListProps> = ({
                     className="w-full h-8 pl-8 pr-3 rounded-xl border border-chess-hairline bg-chess-canvas/80 text-xs text-chess-text placeholder:text-chess-muted/80 focus:outline-none focus:border-chess-accent/60 transition-all shadow-inner"
                   />
                 </div>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+                <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
                   <div className="flex gap-1 flex-shrink-0">
                     {(["all", "win", "loss", "draw"] as ResultFilter[]).map((r) => (
                       <button

@@ -11,11 +11,11 @@ export function SiteChrome({
   title?: string;
 }) {
   return (
-    <div className="relative h-[100dvh] overflow-hidden bg-chess-bg text-chess-text font-sans flex flex-col spa-panel-enter">
+    <div className="relative h-full overflow-hidden bg-chess-bg text-chess-text font-sans flex flex-col spa-panel-enter">
       <div className="site-ambient" aria-hidden />
       <div className="relative z-[1] flex min-h-0 flex-1 flex-col">
         <SiteBrandBar title={title} />
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[calc(var(--mobile-footer-stack)+0.75rem)] lg:pb-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-3 lg:pb-6">
           {children}
         </div>
         <SiteFooter />

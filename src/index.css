@@ -6,13 +6,7 @@
   /* Marketing/SiteChrome footer content row (excludes safe-area padding). */
   --site-footer: 40px;
   --mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
-  /* SiteChrome / marketing pages: fixed footer height including safe-area */
-  --mobile-footer-stack: calc(var(--site-footer) + var(--mobile-safe-bottom));
-  /* App shell: single bottom tab bar only (footer hidden on mobile) */
   --mobile-tab-bar-h: 52px;
-  --mobile-tab-bar: calc(var(--mobile-tab-bar-h) + var(--mobile-safe-bottom));
-  /* Default for App content + tab offset */
-  --mobile-chrome-bottom: var(--mobile-tab-bar);
   --page-pad-inline: max(1.25rem, env(safe-area-inset-left, 0px));
   --page-pad-inline-end: max(1.25rem, env(safe-area-inset-right, 0px));
   --app-header-h: 2.75rem;
@@ -1114,17 +1108,10 @@ html[data-testing-mode="1"] {
 
 .mobile-coach-pane {
   flex: 1 1 40%;
-  /* Prefer board height on short phones; grow when there is room. */
-  min-height: min(28dvh, 12rem);
+  /* The tab bar has its own row. Keep the coach scrollable on short screens. */
+  min-height: 5rem;
   overflow-y: auto;
-  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-}
-
-@media (max-height: 700px) {
-  .mobile-coach-pane {
-    min-height: min(22dvh, 9rem);
-  }
 }
 
 .mobile-coach-pane .review-flow-coach {

@@ -7,7 +7,8 @@ import { safeGetItem, safeSetItem } from "../utils/safeStorage";
 import "./floatingToolbox.css";
 
 const MINIMIZED_KEY = "cr_toolbox_minimized";
-const POS_KEY = "cr_toolbox_xy_v3";
+// Old coordinates may have been saved on a phone over the game list.
+const POS_KEY = "cr_desktop_toolbox_xy";
 const EDGE_PAD = 8;
 const DRAG_THRESHOLD_PX = 5;
 const SCROLL_IDLE_MS = 550;
@@ -268,7 +269,6 @@ export function FloatingToolbox() {
       className={`cr-toolbox${minimized ? " is-minimized" : ""}${
         xy ? " is-positioned" : ""
       }${scrolling ? " is-scrolling" : ""}`}
-      data-review={normalized === "/"}
       aria-label="Quick tools"
     >
       <button
@@ -298,28 +298,72 @@ export function FloatingToolbox() {
       {!minimized && (
         <>
           <span className="cr-toolbox-divider" aria-hidden="true" />
-          <div className="cr-toolbox-list">
-            {ITEMS.map(({ to, label }) => {
-              const active = normalized === to;
-              return (
-                <Link
-                  key={to}
-                  to={to}
-                  onPointerEnter={() => !active && warmTool(to)}
-                  onFocus={() => !active && warmTool(to)}
-                  onClick={() => hapticTap()}
-                  className={`cr-toolbox-link${active ? " is-active" : ""}`}
-                  aria-current={active ? "page" : undefined}
-                >
-                  <StudioIcon name={to === "/" ? "games" : to === "/predictor" ? "predict" : "scan"} />
-                  <span>{label}</span>
-                  {active && <span className="cr-toolbox-dot" aria-hidden="true" />}
-                </Link>
-              );
-            })}
-          </div>
+          <ToolLinks normalized={normalized} />
         </>
       )}
+    </nav>
+  );
+}
+
+function ToolLinks({ normalized, onSelect }: { normalized: string; onSelect?: () => void }) {
+  return (
+    <div className="cr-toolbox-list">
+      {ITEMS.map(({ to, label }) => {
+        const active = normalized === to;
+        return (
+          <Link
+            key={to}
+            to={to}
+            onPointerEnter={() => !active && warmTool(to)}
+            onFocus={() => !active && warmTool(to)}
+            onClick={() => { hapticTap(); onSelect?.(); }}
+            className={`cr-toolbox-link${active ? " is-active" : ""}`}
+            aria-current={active ? "page" : undefined}
+          >
+            <StudioIcon name={to === "/" ? "games" : to === "/predictor" ? "predict" : "scan"} />
+            <span>{label}</span>
+            {active && <span className="cr-toolbox-dot" aria-hidden="true" />}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A fixed header slot keeps saved desktop positions off mobile content. */
+export function MobileTools() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: Event) => {
+      if (!nav.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+
+  return (
+    <nav ref={nav} className="mobile-tools relative lg:hidden" aria-label="Quick tools"
+      onKeyDown={event => {
+        if (event.key === "Escape") {
+          setOpen(false);
+          nav.current?.querySelector("button")?.focus();
+        }
+      }}>
+      <button type="button" aria-label={open ? "Close quick tools" : "Open quick tools"}
+        aria-expanded={open} onClick={() => { hapticTap(); setOpen(!open); }}
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-chess-border bg-chess-surface text-chess-subtext">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && <ToolLinks normalized={pathname.replace(/\/$/, "") || "/"} onSelect={() => setOpen(false)} />}
     </nav>
   );
 }

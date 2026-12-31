@@ -31,7 +31,7 @@ export const DESKTOP_LAYOUT = {
  * Mobile moves-tab chrome (px) — keep in sync with CSS:
  * `--app-header-h` (2.75rem ≈ 44) and `--mobile-tab-bar-h` (52).
  * `tabBar` is the tab row only; safe-area is handled via CSS padding on the
- * fixed tab bar / `--mobile-chrome-bottom`, not double-counted here.
+ * tab bar in normal flow, not double-counted here.
  */
 export const MOBILE_LAYOUT = {
   header: 44,
