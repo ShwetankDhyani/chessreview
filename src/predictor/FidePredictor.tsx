@@ -14,6 +14,7 @@ import {
 } from "./fide";
 
 import { ColorChoice, MatchupPanel } from "./MatchupPanel";
+import { recentBroadcasts } from "./broadcasts";
 import { readMode } from "./matchup";
 import { tournamentForecast, tournamentGames } from "./tournament";
 import type { ParsedGame } from "./fetchPlayer";
@@ -185,6 +186,9 @@ export default function FidePredictor({
   const [mode, setMode] = useState(() => readMode(params.get("color")));
   const [history, setHistory] = useState<(History | null)[]>([null, null]);
   const [checking, setChecking] = useState(false);
+  const [automatic, setAutomatic] = useState<Awaited<
+    ReturnType<typeof recentBroadcasts>
+  > | null>(null);
   const [archive, setArchive] = useState<{
     format: Format;
     games: ParsedGame[][];
@@ -204,6 +208,7 @@ export default function FidePredictor({
     setError("");
     setBusy(false);
     setPair(null);
+    setAutomatic(null);
     setHistory([null, null]);
     setChecking(false);
     setArchive(null);
@@ -227,6 +232,9 @@ export default function FidePredictor({
       if (ctrl.signal.aborted) return;
       setPair([first, second]);
       setChecking(true);
+      void recentBroadcasts([a, b], ctrl.signal).then((rows) => {
+        if (!ctrl.signal.aborted) setAutomatic(rows);
+      });
       void Promise.all(
         [a, b].map((id) => fideHistory(id, ctrl.signal).catch(() => null)),
       ).then((rows) => {
@@ -246,7 +254,23 @@ export default function FidePredictor({
       void compare(players[0].id, players[1].id);
     return () => active.current?.abort();
   }, []);
-  const games = archive?.format === format ? archive.games : [[], []];
+  const manual = archive?.format === format;
+  const games = manual
+    ? archive.games
+    : (automatic?.map((row) => row.games[format]) ?? [[], []]);
+  const hasGames = games.some((row) => row.length);
+  const alternatives = formats.filter(
+    (f) =>
+      f !== format &&
+      pair?.every((p) => p[f]) &&
+      automatic?.some((row) => row.games[f].length),
+  );
+  function changeFormat(value: Format) {
+    fileVersion.current++;
+    setFileError("");
+    setFormat(value);
+    setCopy("");
+  }
   const result = pair && tournamentForecast(pair, format, mode, history, games);
   async function addGames(file: File) {
     if (!pair) return;
@@ -284,6 +308,10 @@ export default function FidePredictor({
       b={players[1].id ? players[1].text : "Player B"}
     />
   );
+  const demo =
+    format === "standard"
+      ? { a: 25002767, b: 5010608, label: "Iniyan vs Gupta" }
+      : { a: 1503014, b: 2093596, label: "Carlsen vs Niemann" };
   const field = (i: number) => (
     <PlayerField
       label={i === 0 ? "Player A" : "Player B"}
@@ -315,12 +343,7 @@ export default function FidePredictor({
             Format
             <select
               value={format}
-              onChange={(e) => {
-                fileVersion.current++;
-                setFileError("");
-                setFormat(e.target.value as Format);
-                setCopy("");
-              }}
+              onChange={(e) => changeFormat(e.target.value as Format)}
             >
               {formats.map((f) => (
                 <option key={f} value={f}>
@@ -335,16 +358,14 @@ export default function FidePredictor({
         </div>
         {!pair && colorChoice}
         <div className="mp-form-foot">
-          <span>
-            FIDE ratings via Lichess · Profiles refresh on use after 24 hours
-          </span>
+          <span>Published games load automatically · No PGN needed</span>
           <button
             className="mp-demo-btn"
             type="button"
             disabled={busy}
-            onClick={() => void compare(1503014, 2016192)}
+            onClick={() => void compare(demo.a, demo.b)}
           >
-            Try Carlsen vs Nakamura →
+            Try {demo.label} →
           </button>
         </div>
         {error && (
@@ -436,10 +457,27 @@ export default function FidePredictor({
                         : "No recent rating trend"}
                   </small>
                 )}
+                <small className="mp-game-count">
+                  {!manual && !automatic
+                    ? "Finding published games…"
+                    : games[i].length
+                      ? games[i].length +
+                        " " +
+                        format +
+                        " " +
+                        (games[i].length === 1 ? "game" : "games") +
+                        (manual ? " from PGN" : " found")
+                      : manual
+                        ? "No matches in this PGN"
+                        : automatic?.[i].source === "offline"
+                          ? "Game lookup unavailable"
+                          : "No " + format + " games found"}
+                </small>
                 {result && games[i].length > 0 && (
                   <small>
-                    {result.activeDays[i]} days played in the last 90 days in
-                    this file
+                    {result.activeDays[i]} playing{" "}
+                    {result.activeDays[i] === 1 ? "day" : "days"} recorded in 90
+                    days
                   </small>
                 )}
                 {result &&
@@ -460,6 +498,52 @@ export default function FidePredictor({
               </article>
             ))}
           </div>
+          {!manual && automatic && (
+            <div className="mp-auto-source">
+              <small>
+                {automatic.some((row) => row.source === "offline")
+                  ? "Some game data is unavailable. "
+                  : automatic.some((row) => row.source === "snapshot")
+                    ? "Using saved events with limited coverage. "
+                    : ""}
+                {hasGames
+                  ? "Up to 80 games per player from the last 180 days. "
+                  : "Using ratings and available rating history. "}
+                Only published games with matching FIDE IDs count.{" "}
+                <a
+                  href="https://database.lichess.org/#broadcasts"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Lichess broadcasts
+                </a>{" "}
+                ·{" "}
+                <a
+                  href="https://creativecommons.org/licenses/by-sa/4.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CC BY-SA 4.0
+                </a>
+              </small>
+              {(!result || games.some((row) => !row.length)) &&
+                alternatives.length > 0 && (
+                  <div>
+                    Games also available in{" "}
+                    {alternatives.map((f) => (
+                      <button
+                        type="button"
+                        className="mp-demo-btn"
+                        key={f}
+                        onClick={() => changeFormat(f)}
+                      >
+                        {formatName(f)} →
+                      </button>
+                    ))}
+                  </div>
+                )}
+            </div>
+          )}
           {result ? (
             <>
               <p>
@@ -471,14 +555,75 @@ export default function FidePredictor({
                 recent rating changes a small weight when game results are
                 unavailable.
               </p>
+              {hasGames && (
+                <MatchupPanel
+                  a={pair[0].name}
+                  b={pair[1].name}
+                  games={games}
+                  lines={result.lines}
+                  mode={mode}
+                />
+              )}
+              {hasGames && (
+                <details className="mp-fide-source">
+                  <summary>Recent {format} games and opening moves</summary>
+                  <div className="mp-side-stats">
+                    {pair.map((player, i) => (
+                      <article key={player.id}>
+                        <strong>{player.name}</strong>
+                        {games[i].length === 0 && <p>No matching games</p>}
+                        {games[i].slice(0, 5).map((game, j) => (
+                          <div key={j} className="mp-fide-game">
+                            <small>
+                              {new Date(game.endTime)
+                                .toISOString()
+                                .slice(0, 10)}{" "}
+                              · {game.color === "white" ? "White" : "Black"} ·{" "}
+                              {game.result === "win"
+                                ? "Won"
+                                : game.result === "loss"
+                                  ? "Lost"
+                                  : "Drew"}
+                              {game.opponentRating > 0
+                                ? " vs " + game.opponentRating
+                                : ""}
+                            </small>
+                            <span>
+                              {game.line
+                                ?.split(" ")
+                                .map((move, n) =>
+                                  n % 2 ? move : n / 2 + 1 + ". " + move,
+                                )
+                                .join(" ")}
+                            </span>
+                          </div>
+                        ))}
+                      </article>
+                    ))}
+                  </div>
+                </details>
+              )}
+              {manual && (
+                <button
+                  type="button"
+                  className="mp-demo-btn"
+                  onClick={() => {
+                    fileVersion.current++;
+                    setArchive(null);
+                    setFileError("");
+                    setCopy("");
+                  }}
+                >
+                  Remove PGN and restore automatic games
+                </button>
+              )}
               <details className="mp-fide-source" key={format}>
-                <summary>
-                  Add {format} games for form, colors and openings
-                </summary>
+                <summary>Optional · Use your own {format} PGN</summary>
                 <p>
-                  Choose a PGN from a single {format} event with dates, results
-                  and WhiteFideId or BlackFideId tags. Games without time
-                  controls use the selected format. Files stay on this device.
+                  A file replaces the automatic games for this format. Choose
+                  one {format} event with dates, results and WhiteFideId or
+                  BlackFideId tags. Games without time controls use the selected
+                  format. Files stay on this device.
                 </p>
                 <input
                   type="file"
@@ -492,34 +637,6 @@ export default function FidePredictor({
                 />
                 {fileError && <p role="alert">{fileError}</p>}
               </details>
-              {archive?.format === format && (
-                <>
-                  <button
-                    type="button"
-                    className="mp-demo-btn"
-                    onClick={() => {
-                      fileVersion.current++;
-                      setArchive(null);
-                      setFileError("");
-                    }}
-                  >
-                    Remove tournament games
-                  </button>
-                  <MatchupPanel
-                    a={pair[0].name}
-                    b={pair[1].name}
-                    games={games}
-                    lines={result.lines}
-                    mode={mode}
-                  />
-                </>
-              )}
-              {!games.some((g) => g.length) && (
-                <small>
-                  FIDE profiles do not include individual games. Add a PGN to
-                  use game results and opening patterns.
-                </small>
-              )}
             </>
           ) : (
             <p role="status">

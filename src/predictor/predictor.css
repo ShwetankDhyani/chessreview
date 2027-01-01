@@ -758,3 +758,9 @@
 .mp-prepare { padding:12px 14px; margin:14px 0; border-left:3px solid var(--mint); background:#172e32; border-radius:0 10px 10px 0; }
 .mp-prepare strong { color:var(--mint); }
 .mp-prepare p { margin-top:4px; color:#d2e0e6; font-size:14px; }
+.mp-fide small.mp-game-count { color:var(--lime); margin-top:8px; font-weight:700; }
+.mp-auto-source { font-size:13px; line-height:1.6; margin:12px 0; }
+.mp-auto-source a { text-decoration:underline; text-underline-offset:3px; }
+.mp-auto-source button { margin:4px 8px; }
+.mp-side-stats small.mp-common-moves { color:#dbece5; margin-bottom:6px; }
+.mp-side-stats article > div.mp-fide-game { display:grid; gap:3px; padding:8px 0; border-top:1px solid var(--edge); color:#dbece5; }
