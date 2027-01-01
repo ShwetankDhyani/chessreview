@@ -17,6 +17,8 @@ import {
   type ColorMode,
   type FactorItem,
 } from "./model";
+import {ColorChoice, MatchupPanel} from "./MatchupPanel";
+import {readMode} from "./matchup";
 import FidePredictor from "./FidePredictor";
 import "./predictor.css";
 
@@ -153,7 +155,7 @@ export default function MatchPredictor() {
       ? searchParams.get("s")
       : "blitz") as PredictorSpeed,
   );
-  const [colorMode, setColorMode] = useState<ColorMode>("balanced");
+  const [colorMode, setColorMode] = useState<ColorMode>(()=>readMode(searchParams.get("color")));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -199,18 +201,16 @@ export default function MatchPredictor() {
     setLoading(true);
     setError("");
     setPair(null);
-    setColorMode("balanced");
+
     setCopied(false);
     const startedAt = Date.now();
     try {
-      const [snapA, snapB] = await Promise.all([
-        fetchPlayerSnapshot(plat, cleanA, spd, ctrl.signal),
-        fetchPlayerSnapshot(plat, cleanB, spd, ctrl.signal),
-      ]);
+      const snapA = await fetchPlayerSnapshot(plat, cleanA, spd, ctrl.signal);
+      const snapB = await fetchPlayerSnapshot(plat, cleanB, spd, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setPair({ a: snapA, b: snapB });
       emitCoffeePitch("predictor");
-      const pred = predictMatch(snapA, snapB, "balanced");
+      const pred = predictMatch(snapA, snapB, colorMode);
       recordToolEvent({
         tool: "predictor",
         username: snapA.displayName,
@@ -249,6 +249,13 @@ export default function MatchPredictor() {
     return predictMatch(pair.a, pair.b, colorMode);
   }, [pair, colorMode]);
 
+  function invalidateMatch() {
+    abortRef.current?.abort();
+    setLoading(false);
+    setPair(null);
+    setError("");
+  }
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (platform === "fide") return;
@@ -269,9 +276,10 @@ export default function MatchPredictor() {
       `ChessReview Match Predictor (${pair.a.speed.toUpperCase()} · ${pair.a.platform === "lichess" ? "Lichess" : "Chess.com"})`,
       `${pair.a.displayName} (${pair.a.currentRating}) vs ${pair.b.displayName} (${pair.b.currentRating})`,
       `Win: ${pair.a.displayName} ${prediction.aWin.toFixed(1)}% · Draw ${prediction.draw.toFixed(1)}% · ${pair.b.displayName} ${prediction.bWin.toFixed(1)}%`,
-      `10-game match projection: ${prediction.predicted10.a.toFixed(1)} – ${prediction.predicted10.b.toFixed(1)} (${prediction.confidence} confidence)`,
+      `10-game match projection: ${prediction.predicted10.a.toFixed(1)} – ${prediction.predicted10.b.toFixed(1)} (${prediction.confidence} data coverage)`,
       prediction.verdictTitle,
-      "https://www.chessreview.org/predictor",
+      colorMode === "balanced" ? "Equal colors" : (colorMode==="a_white" ? pair.a.displayName : pair.b.displayName) + " as White",
+      "https://www.chessreview.org/predictor?" + new URLSearchParams({p:pair.a.platform,a:pair.a.username,b:pair.b.username,s:pair.a.speed,color:colorMode}),
     ].join("\n");
     try {
       await navigator.clipboard.writeText(text);
@@ -288,10 +296,7 @@ export default function MatchPredictor() {
       <select
         value={platform}
         onChange={(event) => {
-          abortRef.current?.abort();
-          setPair(null);
-          setError("");
-          setLoading(false);
+          invalidateMatch();
           setPlatform(event.target.value as PredictorPlatform | "fide");
         }}
       >
@@ -322,7 +327,7 @@ export default function MatchPredictor() {
           <p>
             {platform === "fide"
               ? "Find two players by name or FIDE ID. See how a ten-game match might go in standard, rapid or blitz."
-              : "Compare Chess.com or Lichess players using recent games, form and head-to-head results. Choose FIDE for an over-the-board rating comparison."}
+              : "Compare recent form, results with each color and openings both players know. Choose Chess.com, Lichess or FIDE."}
           </p>
         </header>
 
@@ -339,7 +344,7 @@ export default function MatchPredictor() {
                 required
                 placeholder="Username A"
                 value={playerAInput}
-                onChange={(e) => setPlayerAInput(e.target.value)}
+                onChange={(e) => {invalidateMatch(); setPlayerAInput(e.target.value)}}
               />
             </label>
             <div className="mp-vs-pill" aria-hidden="true">
@@ -351,14 +356,14 @@ export default function MatchPredictor() {
                 required
                 placeholder="Username B"
                 value={playerBInput}
-                onChange={(e) => setPlayerBInput(e.target.value)}
+                onChange={(e) => {invalidateMatch(); setPlayerBInput(e.target.value)}}
               />
             </label>
             <label>
               Format
               <select
                 value={speed}
-                onChange={(e) => setSpeed(e.target.value as PredictorSpeed)}
+                onChange={(e) => {invalidateMatch(); setSpeed(e.target.value as PredictorSpeed)}}
               >
                 <option value="bullet">Bullet</option>
                 <option value="blitz">Blitz</option>
@@ -369,8 +374,9 @@ export default function MatchPredictor() {
               {loading ? "Predicting…" : "Predict →"}
             </button>
           </div>
+          {!pair && <ColorChoice mode={colorMode} change={setColorMode} a={playerAInput} b={playerBInput} />}
           <div className="mp-form-foot">
-            <span>Free · No sign-up · Uses live public profiles &amp; up to 80 recent games each</span>
+            <span>Up to 80 rated games each · Change colors instantly</span>
             <button type="button" className="mp-demo-btn" onClick={runDemo}>
               Try GM Clash (Magnus vs Hikaru) →
             </button>
@@ -384,9 +390,9 @@ export default function MatchPredictor() {
 
         {loading && (
           <div className="mp-loading" role="status">
-            <strong>Analyzing both profiles &amp; last 80 rated games…</strong>
+            <strong>Checking up to 80 recent rated games per player…</strong>
             <span>
-              Crunching Elo form, tilt recovery, timeout rates, color splits,
+              Comparing opponent strength, recent activity, clock results, colors,
               openings &amp; direct head-to-head.
             </span>
           </div>
@@ -395,24 +401,7 @@ export default function MatchPredictor() {
         {pair && prediction && !loading && (
           <section className="mp-arena" aria-label="Match prediction report">
             <div className="mp-arena-top">
-              <div className="mp-color-toggle" role="group" aria-label="Color assignment">
-                {(
-                  [
-                    ["balanced", "50/50 Colors"],
-                    ["a_white", `${pair.a.displayName.slice(0, 10)} White`],
-                    ["b_white", `${pair.b.displayName.slice(0, 10)} White`],
-                  ] as [ColorMode, string][]
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={colorMode === mode}
-                    onClick={() => setColorMode(mode)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <ColorChoice mode={colorMode} change={value=>{setColorMode(value);setCopied(false)}} a={pair.a.displayName} b={pair.b.displayName}/>
               <div className="mp-actions">
                 <button type="button" className="mp-btn-ghost" onClick={copySummary}>
                   {copied ? "Copied ✓" : "Copy prediction"}
@@ -430,6 +419,8 @@ export default function MatchPredictor() {
               </div>
             </div>
 
+            {(!pair.a.games.length || !pair.b.games.length) && <p className="mp-error" role="status">Recent games unavailable for {[pair.a,pair.b].filter(p=>!p.games.length).map(p=>p.displayName).join(" and ")}. Only ratings, format experience and the default color advantage can affect the edge.</p>}
+            {(pair.a.archiveOnly || pair.b.archiveOnly) && <p className="mp-note">Using the last available game rating for {[pair.a,pair.b].filter(p=>p.archiveOnly).map(p=>p.displayName).join(" and ")}. Full profile statistics were unavailable.</p>}
             {prediction.h2h.total > 0 && (
               <div className="mp-h2h-banner">
                 Direct recent H2H found: {pair.a.displayName} {prediction.h2h.aWins} –{" "}
@@ -500,7 +491,7 @@ export default function MatchPredictor() {
                 <span>
                   Upset/draw risk: <b>{prediction.upsetRisk}%</b>
                 </span>
-                <span className="mp-pill">Confidence: {prediction.confidence}</span>
+                <span className="mp-pill">Data coverage: {prediction.confidence}</span>
               </div>
             </div>
 
@@ -510,6 +501,7 @@ export default function MatchPredictor() {
               <p className="mp-wildcard">{prediction.wildcard}</p>
             </div>
 
+            <MatchupPanel a={pair.a.displayName} b={pair.b.displayName} games={[pair.a.games,pair.b.games]} lines={prediction.lines} mode={colorMode}/>
             <section className="mp-grid" aria-label="Factor breakdown">
               {prediction.factors.slice(0, 8).map((f) => (
                 <FactorCard
@@ -576,13 +568,10 @@ export default function MatchPredictor() {
                   </div>
                 </div>
                 <p className="mp-note">
-                  Built on the Davidson Win/Draw/Loss probability model with
-                  Bayesian shrinkage for small samples. Factors combine
-                  objective Elo, recent opponent-adjusted performance, speed
-                  specialization, color splits, direct head-to-head, post-loss
-                  tilt, streak momentum, rust/fatigue, flagging rates, and
-                  endgame grit. For prep &amp; entertainment only — not betting
-                  or financial advice.
+                  These are model estimates. Equal colors averages both ways of assigning White.
+                  The model uses recent results, opening choices and time control. When fewer than
+                  eight games are available for a color, clock, game length and draw rates use both colors.
+                  Data coverage reflects sample size and rating uncertainty. It does not measure accuracy.
                 </p>
               </div>
             </details>

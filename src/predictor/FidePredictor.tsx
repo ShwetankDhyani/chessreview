@@ -4,13 +4,19 @@ import {
   formats,
   getFide,
   isStale,
-  project,
+  fideHistory,
+  type History,
   recentProfiles,
   remember,
   searchFide,
   type Format,
   type Profile,
 } from "./fide";
+
+import { ColorChoice, MatchupPanel } from "./MatchupPanel";
+import { readMode } from "./matchup";
+import { tournamentForecast, tournamentGames } from "./tournament";
+import type { ParsedGame } from "./fetchPlayer";
 
 type Choice = { text: string; id: number };
 const choice = (p: Profile) => ({ text: p.name, id: p.id });
@@ -176,6 +182,15 @@ export default function FidePredictor({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copy, setCopy] = useState("");
+  const [mode, setMode] = useState(() => readMode(params.get("color")));
+  const [history, setHistory] = useState<(History | null)[]>([null, null]);
+  const [checking, setChecking] = useState(false);
+  const [archive, setArchive] = useState<{
+    format: Format;
+    games: ParsedGame[][];
+  } | null>(null);
+  const [fileError, setFileError] = useState("");
+  const fileVersion = useRef(0);
   const active = useRef<AbortController>();
   const report = useRef<HTMLElement>(null);
 
@@ -189,6 +204,11 @@ export default function FidePredictor({
     setError("");
     setBusy(false);
     setPair(null);
+    setHistory([null, null]);
+    setChecking(false);
+    setArchive(null);
+    fileVersion.current++;
+    setFileError("");
     setCopy("");
   }
   async function compare(a: number, b: number) {
@@ -206,6 +226,14 @@ export default function FidePredictor({
       const second = await getFide(b, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setPair([first, second]);
+      setChecking(true);
+      void Promise.all(
+        [a, b].map((id) => fideHistory(id, ctrl.signal).catch(() => null)),
+      ).then((rows) => {
+        if (ctrl.signal.aborted) return;
+        setHistory(rows);
+        setChecking(false);
+      });
       setPlayers([choice(first), choice(second)]);
     } catch (error) {
       if (!ctrl.signal.aborted) setError((error as Error).message);
@@ -218,7 +246,44 @@ export default function FidePredictor({
       void compare(players[0].id, players[1].id);
     return () => active.current?.abort();
   }, []);
-  const result = pair && project(pair[0], pair[1], format);
+  const games = archive?.format === format ? archive.games : [[], []];
+  const result = pair && tournamentForecast(pair, format, mode, history, games);
+  async function addGames(file: File) {
+    if (!pair) return;
+    const version = ++fileVersion.current;
+    setArchive(null);
+    setFileError("");
+    try {
+      if (file.size > 5 * 1024 * 1024)
+        throw Error("Choose a tournament PGN up to 5 MB.");
+      const text = await file.text();
+      if (version !== fileVersion.current) return;
+      const rows = tournamentGames(
+        text,
+        pair.map((p) => p.id),
+        format,
+      );
+      if (!rows.some((g) => g.length))
+        throw Error(
+          "No completed games matched these FIDE IDs, dates and format.",
+        );
+      setArchive({ games: rows, format });
+      setCopy("");
+    } catch (err) {
+      if (version === fileVersion.current) setFileError((err as Error).message);
+    }
+  }
+  const colorChoice = (
+    <ColorChoice
+      mode={mode}
+      change={(value) => {
+        setMode(value);
+        setCopy("");
+      }}
+      a={players[0].id ? players[0].text : "Player A"}
+      b={players[1].id ? players[1].text : "Player B"}
+    />
+  );
   const field = (i: number) => (
     <PlayerField
       label={i === 0 ? "Player A" : "Player B"}
@@ -251,6 +316,8 @@ export default function FidePredictor({
             <select
               value={format}
               onChange={(e) => {
+                fileVersion.current++;
+                setFileError("");
                 setFormat(e.target.value as Format);
                 setCopy("");
               }}
@@ -266,6 +333,7 @@ export default function FidePredictor({
             {busy ? "Checking…" : "Predict →"}
           </button>
         </div>
+        {!pair && colorChoice}
         <div className="mp-form-foot">
           <span>
             FIDE ratings via Lichess · Profiles refresh on use after 24 hours
@@ -306,6 +374,7 @@ export default function FidePredictor({
                   a: String(pair[0].id),
                   b: String(pair[1].id),
                   s: format,
+                  color: mode,
                 }).toString();
                 try {
                   await navigator.clipboard.writeText(link.href);
@@ -315,9 +384,12 @@ export default function FidePredictor({
                 }
               }}
             >
-              Copy matchup link ↗
+              {archive?.format === format
+                ? "Copy link without PGN ↗"
+                : "Copy matchup link ↗"}
             </button>
           </div>
+          {colorChoice}
           {copy && <p role="status">{copy}</p>}
           {result && (
             <>
@@ -334,7 +406,7 @@ export default function FidePredictor({
             </>
           )}
           <div className="mp-fide-pair">
-            {pair.map((p) => (
+            {pair.map((p, i) => (
               <article key={p.id}>
                 <a
                   href={"https://ratings.fide.com/profile/" + p.id}
@@ -355,6 +427,32 @@ export default function FidePredictor({
                     </div>
                   ))}
                 </dl>
+                {result && (
+                  <small>
+                    {checking
+                      ? "Checking rating history…"
+                      : result.trends[i]
+                        ? `Rating change · ${result.trends[i]!.change > 0 ? "+" : ""}${result.trends[i]!.change} over ${result.trends[i]!.months} months`
+                        : "No recent rating trend"}
+                  </small>
+                )}
+                {result && games[i].length > 0 && (
+                  <small>
+                    {result.activeDays[i]} days played in the last 90 days in
+                    this file
+                  </small>
+                )}
+                {result &&
+                  !checking &&
+                  (result.forms[i] != null || result.trends[i]) && (
+                    <small>
+                      {result.forms[i] != null
+                        ? "Form and activity"
+                        : "Rating trend"}{" "}
+                      · {result.adjustments[i] > 0 ? "+" : ""}
+                      {result.adjustments[i]} model points
+                    </small>
+                  )}
                 <small>
                   {isStale(p) ? "Refresh failed · Saved" : "Checked"}{" "}
                   {new Date(p.checked).toLocaleDateString()}
@@ -363,11 +461,66 @@ export default function FidePredictor({
             ))}
           </div>
           {result ? (
-            <p>
-              Each win earns one point and a draw earns half. The projection
-              uses only the two {format} ratings and assumes equal colours. It
-              can’t predict the number of draws.
-            </p>
+            <>
+              <p>
+                Each draw earns half a point.{" "}
+                {mode === "balanced"
+                  ? "Each player has White five times."
+                  : "The same player has White in all ten games."}{" "}
+                The model starts with 25 extra rating points for White and gives
+                recent rating changes a small weight when game results are
+                unavailable.
+              </p>
+              <details className="mp-fide-source" key={format}>
+                <summary>
+                  Add {format} games for form, colors and openings
+                </summary>
+                <p>
+                  Choose a PGN from a single {format} event with dates, results
+                  and WhiteFideId or BlackFideId tags. Games without time
+                  controls use the selected format. Files stay on this device.
+                </p>
+                <input
+                  type="file"
+                  aria-label="Tournament PGN"
+                  accept=".pgn"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void addGames(file);
+                    e.target.value = "";
+                  }}
+                />
+                {fileError && <p role="alert">{fileError}</p>}
+              </details>
+              {archive?.format === format && (
+                <>
+                  <button
+                    type="button"
+                    className="mp-demo-btn"
+                    onClick={() => {
+                      fileVersion.current++;
+                      setArchive(null);
+                      setFileError("");
+                    }}
+                  >
+                    Remove tournament games
+                  </button>
+                  <MatchupPanel
+                    a={pair[0].name}
+                    b={pair[1].name}
+                    games={games}
+                    lines={result.lines}
+                    mode={mode}
+                  />
+                </>
+              )}
+              {!games.some((g) => g.length) && (
+                <small>
+                  FIDE profiles do not include individual games. Add a PGN to
+                  use game results and opening patterns.
+                </small>
+              )}
+            </>
           ) : (
             <p role="status">
               Missing {format} rating for{" "}
