@@ -142,7 +142,9 @@ function Report({
       <section ref={section} tabIndex={-1} className="fp-report">
         <h1>No player moves to review</h1>
         <p>Try a longer game or check the name in the PGN.</p>
-        <button type="button" className="fp-go" onClick={onReset}>New check</button>
+        <button type="button" className="fp-go" onClick={onReset}>
+          New check
+        </button>
       </section>
     );
   }
@@ -176,7 +178,7 @@ function Report({
             heading={heading}
             data={data}
             bans={bans}
-            comparisonText={[review.summary, timing.text, lowLoss?.text]
+            comparisonText={[reason, review.summary, timing.text, lowLoss?.text]
               .filter(Boolean)
               .join("\n")}
             card={
@@ -208,10 +210,9 @@ function Report({
             <p>{reason}</p>
           ) : !range ? (
             <p>
-              {n} qualifying {n === 1 ? "game" : "games"} against{" "}
+              {n} matched {n === 1 ? "game" : "games"} against{" "}
               {summary.distinct}{" "}
-              {summary.distinct === 1 ? "opponent" : "opponents"}. A score needs
-              3 games, 2 opponents and 60 checked moves.
+              {summary.distinct === 1 ? "opponent" : "opponents"}. {reason}
             </p>
           ) : null}
           {expand && (
@@ -224,7 +225,7 @@ function Report({
       </div>
       {range && (
         <section className="case-points" aria-label="Points kept in mind">
-          <h3>Points kept in mind</h3>
+          <h3>How to read this result</h3>
           <ul>
             {(() => {
               const primary = card.findings.find((f) => f.weight > 0);
@@ -232,7 +233,7 @@ function Report({
                 <li>
                   {primary
                     ? primary.text + "."
-                    : "Across these games, play looked normal for this rating — no strong or repeated engine signs turned up."}
+                    : "No strong pattern stood out against these opponents."}
                 </li>
               );
             })()}
@@ -244,12 +245,16 @@ function Report({
             {source && !flaggedAccount && <li>{playerStatus}</li>}
             {source &&
               playerCtx &&
-              (playerCtx.ageDays != null ||
+              (playerCtx.rating != null ||
+                playerCtx.ageDays != null ||
                 playerCtx.games != null ||
                 playerCtx.winRate != null) && (
                 <li>
                   <b>Context:</b>{" "}
                   {[
+                    playerCtx.rating != null
+                      ? `current ${source.speed} rating ${playerCtx.rating}`
+                      : null,
                     playerCtx.ageDays != null
                       ? `account is ${playerCtx.ageDays} days old`
                       : null,
@@ -269,25 +274,26 @@ function Report({
                 </li>
               )}
             <li>
-              {n === received
-                ? "Every game had a rating and at least ten checked moves"
-                : n +
-                  " of " +
-                  received +
-                  " games had a rating and at least ten checked moves"}
-              .{" "}
+              The comparison uses {n} of {received} games against{" "}
+              {summary.distinct} distinct {summary.platform} {resolvedSpeed}{" "}
+              opponents rated {summary.peerLow}–{summary.peerHigh}. The player’s
+              median game rating was {summary.rating}.{" "}
               {card.level === "review"
-                ? "Consider a private report to the platform."
+                ? "Review the games before drawing any conclusions."
                 : "Public moves alone can never prove or rule out cheating."}
             </li>
           </ul>
         </section>
       )}
       {range && (
-        <VerdictChecklist
-          review={review}
-          speed={source?.speed ?? resolvedSpeed}
-        />
+        <>
+          <p className="case-counts">
+            Peer ranges show the middle 50% of opponents in this sample. We
+            average rematches for each opponent. Accuracy and mistakes use
+            ChessReview’s own analysis.
+          </p>
+          <VerdictChecklist review={review} />
+        </>
       )}
       <details className="details-drawer">
         <summary>
@@ -299,9 +305,8 @@ function Report({
             <summary>How we calculated the {range.score}/100 index</summary>
             <p>
               We checked {summary.decisions} moves in {n} games using a
-              complexity-weighted z-score (capped so correlated checks cannot
-              double-count), non-trivial streaks, timing, time-pressure drop,
-              and within-sample shifts.
+              comparison of complexity-weighted losses, non-trivial streaks,
+              timing, time-pressure drop, and within-sample shifts.
             </p>
             {card.findings.length > 0 && (
               <ul className="case-findings">
@@ -464,16 +469,11 @@ function Report({
           for the rating comparison. We leave out duplicates and games without
           usable positions.
         </p>
-        {review.eligible.zScore && (
+        {summary.bar && summary.actual && (
           <p>
-            Complexity-weighted expected-loss z-score:{" "}
-            <b>
-              {review.eligible.zScore.z >= 0 ? "+" : ""}
-              {review.eligible.zScore.z.toFixed(2)}
-            </b>{" "}
-            ({review.eligible.zScore.observedLoss.toFixed(1)}% weighted loss vs{" "}
-            {review.eligible.zScore.expectedLoss.toFixed(1)}% expected across{" "}
-            {review.eligible.zScore.effectiveN.toFixed(0)} weighted decisions).
+            Complexity-weighted loss averaged{" "}
+            {summary.actual.weightedLoss.toFixed(1)}% vs{" "}
+            {summary.bar.weightedLoss.toFixed(1)}% for matched opponents.
           </p>
         )}
         {review.eligible.hardVsEasy && (
@@ -499,13 +499,6 @@ function Report({
             Thinking-time vs move-complexity correlation:{" "}
             {card.clockCorr.rho.toFixed(2)} across {card.clockCorr.count} timed
             moves (positive is typical human play).
-          </p>
-        )}
-        {review.report.playedLike != null && review.report.rating && (
-          <p>
-            Based on accuracy alone, these qualifying moves roughly match our
-            estimate for a {review.report.playedLike}-rated player. The median
-            game rating was {review.report.rating}.
           </p>
         )}
         {clock && (
@@ -796,17 +789,13 @@ export default function FairPlay() {
       if (!a.signal.aborted) {
         emitCoffeePitch("cheat");
         if (!sample) {
-          const ev = evidence(finalRows, platform === "PGN" ? undefined : speed);
+          const ev = evidence(
+            finalRows,
+            platform === "PGN" ? undefined : speed,
+          );
           const rev = comparison(ev);
           const sc = rev.range?.score ?? null;
-          const verdict =
-            sc == null
-              ? ev.report.heading
-              : sc < 30
-                ? "Looks clean"
-                : sc < 55
-                  ? "Unclear"
-                  : "Engine-like";
+          const verdict = sc == null ? ev.report.heading : rev.conclusion;
           recordToolEvent({
             tool: "cheat",
             username: platform === "PGN" ? "PGN upload" : user,
@@ -816,7 +805,12 @@ export default function FairPlay() {
                 : platform === "PGN"
                   ? "pgn"
                   : "chesscom",
-            speed: platform === "PGN" ? ev.speed ?? null : speed,
+            speed:
+              platform === "PGN"
+                ? ev.speed === "unknown"
+                  ? null
+                  : ev.speed
+                : speed,
             sampleSize: ev.games.length || list.length,
             score: sc,
             verdict,
@@ -1061,28 +1055,31 @@ export default function FairPlay() {
             <details>
               <summary>How do you decide what stands out?</summary>
               <p>
-                We use ChessReview’s estimates for the player’s rating and game
-                speed. For pasted games we use blitz as a reference. These
-                estimates haven’t been validated against a representative sample
-                of players. A big mistake costs at least a pawn. A standout game
-                beats its accuracy estimate by at least 4 percentage points and
-                also beats the top-three match estimate by 6 points or the
-                mistake estimate by 4 points.
+                We compare games from one site and format at a time. We use the
+                ratings recorded in each game. Both sides need ten checked
+                moves, must be within 150 points of each other and within 150
+                points of the sample’s median player rating. Pasted games need a
+                recognizable site and time control.
               </p>
               <p>
-                Only games with a rating and at least ten checked moves count
-                toward the score. We use the median rating for the overall
-                comparison. Where both sides qualify and their ratings are
-                within 150 points, we compare how often each side stands out
-                against its own rating.
+                We average each side’s results per opponent before comparing the
+                player’s mean with the opponent median. The shaded bands show
+                the middle 50% of opponents. These are ChessReview measurements
+                of selected moves. Neither site supplies these ranges. The
+                opponents may be stronger or weaker than the wider player pool.
               </p>
               <p>
-                We award up to 14 points for accuracy (3), matching the top
-                three moves (2), avoiding big mistakes (2), consistency (1),
-                first-choice streaks (3), timing (1) and standout games (2). The
-                meter scales that total to 100. Up to 2 points is low, 3 or 4 is
-                mixed, and 5 or more is strong. Missing clock data earns no
-                timing point. Platform actions never change the score.
+                A standout requires accuracy at least five percentage points
+                above the median and either five points more top-three matches
+                or four points fewer big mistakes. Each measure must also reach
+                the stronger edge of its band. A big mistake loses at least a
+                pawn of advantage.
+              </p>
+              <p>
+                The beta index gives up to four points each for move quality and
+                engine agreement. We also check streaks, timing and changes
+                across games. We scale 16 points to 100. Platform account
+                actions never change this score.
               </p>
               <p>
                 For a precise stretch, we look at eight decisions within ten
@@ -1101,21 +1098,21 @@ export default function FairPlay() {
               <p>
                 Standout games earn one point if they make up at least half the
                 sample, or if they include precise stretches against three
-                different opponents. At 80% standouts they earn two points
+                different opponents. At 75% standouts they earn two points
                 instead. The timing point can also come from a steadier pace in
                 at least three quarters of eight or more games against at least
                 five opponents. We divide the middle half’s time range by the
                 median move time. The player’s median spread must be at least a
-                third smaller. Each side needs ten timed moves above 30 seconds
-                on the clock and a median thinking time of at least two seconds.
+                third smaller. Each side needs ten timed moves outside time
+                pressure and a median thinking time of at least two seconds.
               </p>
               <p>
-                We show an initial score with at least three qualifying games,
-                two opponents and 60 checked moves. For a fuller picture we look
-                for five games, three opponents and 120 moves. The range covers
-                the full score and every score after removing one game at a
-                time. It shows how much one game matters. It doesn’t estimate
-                the likelihood of cheating or predict future games.
+                An initial score needs four distinct matched opponents and 60
+                checked moves on each side. A full sample needs five opponents
+                and 120 moves on each side. The sensitivity range includes only
+                omissions that still meet the minimum. It shows how much one
+                game matters. It doesn’t estimate the likelihood of cheating or
+                predict future games.
               </p>
               <p>
                 After a scan you can check each opponent’s public account status
@@ -1135,24 +1132,28 @@ export default function FairPlay() {
               <p>
                 We fetch recent rated standard games, looking back up to three
                 available months on Chess.com. Paste up to thirty finished games
-                with player names and results. We skip duplicates, repeated
-                positions, the first eight moves, known opening lines, positions
-                with fewer than four legal moves, and positions where one side
-                is already ahead by four pawns or more. Stockfish stops after
-                move 50. The separate clock check uses recorded times throughout
-                the game, including the opening. Every other real decision
-                counts, including sharp positions where one move is clearly best
-                — those carry the most signal.
+                with player names and results. Imported games use the format
+                reported by the site. For pasted games we estimate time using 40
+                increments. At 5+5, Chess.com uses blitz and Lichess uses rapid.
+                We skip duplicates, repeated positions, the first eight moves,
+                known opening lines, positions with fewer than four legal moves,
+                and positions where one side is already ahead by four pawns or
+                more. Stockfish stops after move 50. The separate clock check
+                uses recorded times throughout the game, including the opening.
+                Every other real decision counts, including sharp positions
+                where one move is clearly best — obvious replies carry less
+                weight.
               </p>
               <p>
                 We ask Stockfish for three moves. In the timing comparison we
-                leave out positions with 30 seconds or less. Similar choices are
-                within 0.2 pawns and a stronger choice leads by at least 0.7
-                pawns. Each time comparison needs ten readings. The endgame here
-                starts at four or fewer queens, rooks, bishops and knights
-                combined. We estimate accuracy from changes in winning chances
-                using ChessReview’s accuracy formula. Game-to-game variation is
-                the standard deviation of these scores.
+                exclude the last 10% of the estimated time budget, capped at 30
+                seconds. Similar choices are within 0.2 pawns and a stronger
+                choice leads by at least 0.7 pawns. Each time comparison needs
+                ten readings. The endgame here starts at four or fewer queens,
+                rooks, bishops and knights combined. We estimate accuracy from
+                changes in winning chances using ChessReview’s accuracy formula.
+                Game-to-game variation is the standard deviation of these
+                scores.
               </p>
               <p>
                 Stockfish 10 runs on your device at depth 10. Short searches can

@@ -6,9 +6,22 @@ import {
 } from "../utils/openingEcoLookup";
 import { Chess } from "chess.js";
 export type GameSpeed = "bullet" | "blitz" | "rapid";
-export type Game = { pgn: string; url: string };
+export type Platform = "Lichess" | "Chess.com";
+export type Game = {
+  pgn: string;
+  url: string;
+  platform?: Platform;
+  speed?: GameSpeed;
+  whiteRating?: number;
+  blackRating?: number;
+  provisional?: boolean;
+};
+export const ratingWindow = 150;
 export type Line = { score: number; uci: string };
 export type Row = {
+  platform?: Platform;
+  provisional?: boolean;
+  duration?: number;
   clockTrace?: ClockTrace;
   speed?: GameSpeed;
   clockStep?: 0.1 | 1;
@@ -38,13 +51,20 @@ export type Row = {
 };
 
 /** Infer standard online time-control bucket from PGN TimeControl ("base+inc"). */
-export function inferSpeedFromTimeControl(tc?: string): GameSpeed | null {
+export function inferSpeedFromTimeControl(
+  tc?: string,
+  site?: Platform,
+): GameSpeed | null {
   const m = /^(\d+)(?:\+(\d+))?$/.exec((tc || "").trim());
   if (!m) return null;
   const total = Number(m[1]) + 40 * Number(m[2] || 0);
   if (!Number.isFinite(total) || total <= 0) return null;
+  // Both platforms count 40 increments. A bare PGN can be ambiguous.
+  if (total >= 86400 || (site !== "Chess.com" && (total < 30 || total >= 1500)))
+    return null;
+  if (!site && total >= 480 && total < 600) return null;
   if (total < 180) return "bullet";
-  if (total < 480) return "blitz";
+  if (total < (site === "Chess.com" ? 600 : 480)) return "blitz";
   return "rapid";
 }
 
@@ -59,7 +79,9 @@ export function splitPgns(raw: string): string[] {
   const parts =
     byEvent.length > 1
       ? byEvent
-      : normalized.split(/\n{2,}(?=\[(?:White|Black|Site|Round|Date|TimeControl)\s)/);
+      : normalized.split(
+          /\n{2,}(?=\[(?:White|Black|Site|Round|Date|TimeControl)\s)/,
+        );
   return parts
     .map((p) => p.trim())
     .filter((p) => /\[\s*(?:White|Black)\s+"/.test(p));
@@ -110,7 +132,18 @@ export async function games(
         ? "No public games found. Check the username and platform."
         : "Platform unavailable. Retry later or paste a PGN.",
     );
-  const list: Game[] = await r.json();
+  const payload: Game[] = await r.json();
+  const list = payload
+    .filter(
+      (g) =>
+        (!g.platform || g.platform === platform) &&
+        (!g.speed || g.speed === speed),
+    )
+    .map((g) => ({
+      ...g,
+      platform: platform as Platform,
+      speed: speed as GameSpeed,
+    }));
   recent.set(query, { expires: Date.now() + 120000, games: list });
   if (recent.size > 8) recent.delete(recent.keys().next().value!);
   return list.slice(0, count);
@@ -119,6 +152,7 @@ export function positions(
   pgn: string,
   name: string,
   book: OpeningEcoEntry[] = [],
+  imported?: Game,
 ) {
   const chess = new Chess();
   chess.loadPgn(pgn);
@@ -130,12 +164,28 @@ export function positions(
   )
     return [];
   const opponent = (white ? h.Black : h.White) || "Unknown";
-  const similar =
-    Number(h.WhiteElo) > 0 &&
-    Number(h.BlackElo) > 0 &&
-    Math.abs(Number(h.WhiteElo) - Number(h.BlackElo)) <= 150;
+  const site = (h.Site || "").trim();
+  const platform =
+    imported?.platform ??
+    (/^(?:https?:\/\/)?(?:www\.)?chess\.com(?:\/|$)/i.test(site)
+      ? "Chess.com"
+      : /^(?:https?:\/\/)?(?:www\.)?lichess\.org(?:\/|$)/i.test(site)
+        ? "Lichess"
+        : undefined);
+  const valid = (r: number) => (Number.isSafeInteger(r) && r > 0 ? r : null);
+  const wr = valid(imported?.whiteRating ?? Number(h.WhiteElo));
+  const br = valid(imported?.blackRating ?? Number(h.BlackElo));
+  const similar = wr && br && Math.abs(wr - br) <= ratingWindow;
+  const provisional =
+    imported?.provisional ||
+    /\b(?:casual|unrated)\b/i.test(h.Event || "") ||
+    /\?$/.test(h.WhiteElo || "") ||
+    /\?$/.test(h.BlackElo || "");
   const tc = /^\d+(?:\+(\d+))?$/.exec(h.TimeControl);
-  const speed = inferSpeedFromTimeControl(h.TimeControl) ?? undefined;
+  const speed =
+    imported?.speed ??
+    inferSpeedFromTimeControl(h.TimeControl, platform) ??
+    undefined;
   const comments = new Map(chess.getComments().map((c) => [c.fen, c.comment]));
   const hasFractionalClock = [...comments.values()].some((c) =>
     /\[%clk \d+:\d+:\d+\.\d+\]/.test(c),
@@ -184,14 +234,17 @@ export function positions(
     if (legalMoves < 4) return [];
     return [
       {
+        duration: clockTrace.duration,
         clockTrace: peer ? undefined : clockTrace,
         speed,
         clockStep,
         isCapture: Boolean(m.captured),
         isCheck: m.san.includes("+") || m.san.includes("#"),
         legalMoves,
-        rating: Number(white ? h.WhiteElo : h.BlackElo) || null,
-        opponentRating: Number(white ? h.BlackElo : h.WhiteElo) || null,
+        platform,
+        provisional,
+        rating: white ? wr : br,
+        opponentRating: white ? br : wr,
         result:
           h.Result === "1/2-1/2"
             ? "Draw"
@@ -330,9 +383,18 @@ export async function scan(
     game: number;
     url: string;
   }[] = [];
-  for (const { pgn, url } of list) {
+  for (const imported of list) {
+    const { pgn, url } = imported;
     signal.throwIfAborted();
-    const key = name.toLowerCase() + "\n" + pgn;
+    const key = JSON.stringify([
+      name.toLowerCase(),
+      imported.platform,
+      imported.speed,
+      imported.whiteRating,
+      imported.blackRating,
+      imported.provisional,
+      pgn,
+    ]);
     const cached = completed.get(key);
     if (cached) {
       if (!seen.has(cached.id)) {
@@ -345,7 +407,7 @@ export async function scan(
     await new Promise((resolve) => setTimeout(resolve, 0));
     let moves;
     try {
-      moves = positions(pgn, name, book);
+      moves = positions(pgn, name, book, imported);
     } catch {
       continue;
     }

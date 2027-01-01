@@ -1,6 +1,6 @@
 import type { evidence } from "./evidence";
 import { patterns } from "./patterns";
-import { agreement } from "./benchmarks";
+
 import { complexityClockCorrelation } from "./clockReview";
 
 type Data = ReturnType<typeof evidence>;
@@ -21,214 +21,113 @@ export type Scorecard = {
 };
 
 export function scorecard(d: Data): Scorecard {
-  const {
-    report,
-    spread,
-    run,
-    fastBest,
-    own,
-    zScore,
-    hardVsEasy,
-    pressureGap,
-    shift,
-    top1,
-    top2,
-    top3All,
-    trimmedAvgAcpl,
-    openingSlow,
-  } = d;
+  const { report, spread, run, fastBest, own, hardVsEasy, pressureGap, shift } =
+    d;
   const clues = patterns(own, d.peers, d.games);
   const clockCorr = complexityClockCorrelation(own);
   const bar = report.bar;
   const findings: Finding[] = [];
-  const top3 = top3All ?? agreement(own, 3) ?? 0;
-  const mistakes = report.own.moves
-    ? Math.round((100 * report.own.mistakes) / report.own.moves)
-    : 100;
-
+  const actual = report.actual;
+  if (!bar || !actual) {
+    return {
+      level: "none",
+      clues,
+      clockCorr,
+      grade: 0,
+      findings,
+      closest: "",
+      headline: report.heading,
+      verdict: report.reason,
+    };
+  }
+  const { top3, mistakes } = actual;
   let moveQualityRaw = 0;
-  let agreementPts = 0;
   const families = new Set<string>();
+  const agreementKeys = ["top1", "top2", "top3"] as const;
+  for (const [i, key] of agreementKeys.entries()) {
+    const delta = actual[key] - bar[key];
+    if (delta < bar.gap[key]) continue;
+    findings.push({
+      key: key === "top3" ? "agreement" : key,
+      weight: delta >= 13 ? 3 : delta >= 9 ? 2 : 1,
+      text: `Matched Stockfish’s ${i === 0 ? "first choice" : "top " + (i + 1) + " moves"} on ${actual[key].toFixed(1)}% of decisions vs ${bar[key].toFixed(1)}% for matched opponents`,
+    });
+    families.add("agreement");
+  }
+  const accuracyDelta = actual.accuracy - bar.accuracy;
+  const quality = [
+    {
+      key: "accuracy",
+      delta: accuracyDelta,
+      weight: accuracyDelta >= 15 ? 3 : accuracyDelta >= 10 ? 2 : 1,
+      text: `Accuracy averaged ${actual.accuracy.toFixed(1)}%, ${accuracyDelta.toFixed(1)} points above the opponent median of ${bar.accuracy.toFixed(1)}%`,
+    },
+    {
+      key: "acpl",
+      delta: bar.acpl - actual.acpl,
+      weight: bar.acpl - actual.acpl >= 24 ? 2 : 1,
+      text: `Trimmed loss was ${(actual.acpl / 100).toFixed(2)} pawns per move vs ${(bar.acpl / 100).toFixed(2)} for opponents`,
+    },
+    {
+      key: "mistakes",
+      delta: bar.mistakes - mistakes,
+      weight: bar.mistakes - mistakes >= 8 ? 2 : 1,
+      text: `Moves giving up a pawn or more averaged ${mistakes.toFixed(1)}% vs ${bar.mistakes.toFixed(1)}% for opponents`,
+    },
+    {
+      key: "weightedLoss",
+      delta: bar.weightedLoss - actual.weightedLoss,
+      weight: 1,
+      text: `Complexity-weighted loss averaged ${actual.weightedLoss.toFixed(1)}% vs ${bar.weightedLoss.toFixed(1)}% for opponents`,
+    },
+  ] as const;
+  for (const { key, delta, weight, text } of quality) {
+    if (delta < bar.gap[key]) continue;
+    findings.push({ key, weight, text });
+    moveQualityRaw += weight;
+    families.add("quality");
+  }
+  const moveQualityWeight = Math.min(4, moveQualityRaw);
+  // Selective-cheater tell: performing as well or better on hard, close
+  // decisions as on simple ones (normal humans drop sharply on hard moves).
+  if (
+    moveQualityWeight >= 2 &&
+    hardVsEasy &&
+    hardVsEasy.hardLoss <= hardVsEasy.easyLoss + 0.5
+  ) {
+    findings.push({
+      key: "complexity",
+      weight: 1,
+      text:
+        "Error rate stayed flat on hard decisions (" +
+        hardVsEasy.hardLoss.toFixed(1) +
+        "% loss on " +
+        hardVsEasy.hardCount +
+        " close moves vs " +
+        hardVsEasy.easyLoss.toFixed(1) +
+        "% on " +
+        hardVsEasy.easyCount +
+        " simpler ones)",
+    });
+    families.add("complexity");
+  }
 
-  if (bar && report.measured != null && report.rating != null) {
-    const speed = d.speed || "blitz";
-    const accuracyDelta = Math.round(report.measured - bar.accuracy);
-    const t1Delta = top1 != null ? top1 - bar.top1 : 0;
-    const t2Delta = top2 != null ? top2 - bar.top2 : 0;
-    const agreeDelta = Math.round(top3 - bar.top3);
-    const mistakeDelta = Math.round(bar.mistakes - mistakes);
-    const acplMargin =
-      trimmedAvgAcpl != null ? bar.acpl - trimmedAvgAcpl : 0;
-
-    // Top-1 / Top-2 / Top-3 agreement above the rating's honest range.
-    // Essential for catching selective cheaters whose pooled accuracy gets
-    // dragged down by 1-2 bad or resigned games (like NABIL280599!).
-    if (t1Delta >= 5 && report.decisions >= 40) {
-      const w = t1Delta >= 12 ? 3 : t1Delta >= 8 ? 2 : 1;
-      agreementPts += w;
-      findings.push({
-        key: "top1",
-        weight: w,
-        text:
-          "Matched Stockfish's #1 move " +
-          top1!.toFixed(1) +
-          "% of the time (typical: ~" +
-          bar.top1.toFixed(0) +
-          "% for " +
-          report.rating +
-          " " +
-          speed +
-          ")",
-      });
-      families.add("agreement");
-    }
-    if (t2Delta >= 5 && report.decisions >= 40) {
-      const w = t2Delta >= 13 ? 3 : t2Delta >= 9 ? 2 : 1;
-      agreementPts += w;
-      findings.push({
-        key: "top2",
-        weight: w,
-        text:
-          "Matched Stockfish's top 2 moves " +
-          top2!.toFixed(1) +
-          "% of the time (typical: ~" +
-          bar.top2.toFixed(0) +
-          "%)",
-      });
-      families.add("agreement");
-    }
-    if (acplMargin >= 12 && report.decisions >= 40) {
-      const w = acplMargin >= 24 ? 2 : 1;
-      moveQualityRaw += w;
-      findings.push({
-        key: "acpl",
-        weight: w,
-        text:
-          "Average loss (trimmed) was " +
-          (trimmedAvgAcpl! / 100).toFixed(2) +
-          " pawns/move vs ~" +
-          (bar.acpl / 100).toFixed(2) +
-          " typical",
-      });
-      families.add("quality");
-    }
-
-    // Primary move-quality signal: Ken Regan-inspired complexity-weighted
-    // expected-loss z-score. All correlated move-quality findings keep their
-    // own individual 1..3 weight for transparency, while the total contribution
-    // to `grade` is capped at 4 pts so one strong stretch cannot double-count.
-    if (zScore && zScore.z >= 1.5) {
-      const w = zScore.z >= 3.2 ? 3 : zScore.z >= 2.2 ? 2 : 1;
-      moveQualityRaw += w;
-      findings.push({
-        key: "zscore",
-        weight: w,
-        text:
-          "Complexity-weighted loss " +
-          zScore.observedLoss.toFixed(1) +
-          "% vs " +
-          zScore.expectedLoss.toFixed(1) +
-          "% expected (z = +" +
-          zScore.z.toFixed(1) +
-          " over " +
-          zScore.effectiveN.toFixed(0) +
-          " weighted decisions)",
-      });
-      families.add("quality");
-    }
-
-    if (accuracyDelta >= 5) {
-      const w = accuracyDelta >= 15 ? 3 : accuracyDelta >= 10 ? 2 : 1;
-      moveQualityRaw += w;
-      findings.push({
-        key: "accuracy",
-        weight: w,
-        text:
-          "Accuracy " +
-          report.measured +
-          "% — " +
-          accuracyDelta +
-          " points above the " +
-          bar.accuracy.toFixed(1) +
-          "% bar for a " +
-          report.rating +
-          "-rated " +
-          speed +
-          " player",
-      });
-      families.add("quality");
-    }
-    if (agreeDelta >= 5) {
-      const w = agreeDelta >= 13 ? 3 : agreeDelta >= 9 ? 2 : 1;
-      agreementPts += w;
-      findings.push({
-        key: "agreement",
-        weight: w,
-        text:
-          "Played one of Stockfish's top three moves in " +
-          top3 +
-          "% of decisions, against an estimated " +
-          bar.top3.toFixed(1) +
-          "% at this rating (+" +
-          agreeDelta +
-          ")",
-      });
-      families.add("agreement");
-    }
-    if (mistakeDelta >= 4) {
-      const w = mistakeDelta >= 8 ? 2 : 1;
-      moveQualityRaw += w;
-      findings.push({
-        key: "mistakes",
-        weight: w,
-        text:
-          "Only " +
-          mistakes +
-          "% of moves gave up a pawn or more, against roughly " +
-          bar.mistakes.toFixed(1) +
-          "% at this rating",
-      });
-      families.add("quality");
-    }
-
-    const moveQualityWeight = Math.min(4, moveQualityRaw);
-
-    // Selective-cheater tell: performing as well or better on hard, close
-    // decisions as on simple ones (normal humans drop sharply on hard moves).
-    if (
-      moveQualityWeight >= 2 &&
-      hardVsEasy &&
-      hardVsEasy.hardLoss <= hardVsEasy.easyLoss + 0.5
-    ) {
-      findings.push({
-        key: "complexity",
-        weight: 1,
-        text:
-          "Error rate stayed flat on hard decisions (" +
-          hardVsEasy.hardLoss.toFixed(1) +
-          "% loss on " +
-          hardVsEasy.hardCount +
-          " close moves vs " +
-          hardVsEasy.easyLoss.toFixed(1) +
-          "% on " +
-          hardVsEasy.easyCount +
-          " simpler ones)",
-      });
-      families.add("complexity");
-    }
-
-    // Steady play is only remarkable when the level itself is high and we
-    // have enough games for variance to be meaningful.
-    if (report.n >= 5 && accuracyDelta >= 5 && spread != null && spread <= 3) {
-      findings.push({
-        key: "consistency",
-        weight: 1,
-        text:
-          "The quality held in every game — game-to-game spread just " +
-          spread.toFixed(1) +
-          " points",
-      });
-    }
+  // Steady play is only remarkable when the level itself is high and we
+  // have enough games for variance to be meaningful.
+  if (
+    report.n >= 5 &&
+    accuracyDelta >= bar.gap.accuracy &&
+    spread != null &&
+    spread <= 3
+  ) {
+    findings.push({
+      key: "consistency",
+      weight: 1,
+      text:
+        "The quality held in every game — game-to-game spread just " +
+        spread.toFixed(1) +
+        " points",
+    });
   }
 
   // Non-trivial consecutive engine first choices (trivial recaptures /
@@ -270,18 +169,6 @@ export function scorecard(d: Data): Scorecard {
       text: clues.clock.text,
     });
     families.add("timing");
-  } else if (openingSlow?.suspicious) {
-    findings.push({
-      key: "timing",
-      weight: hasQuality ? 2 : 1,
-      text:
-        "Slow, uniform opening pace (median " +
-        openingSlow.median.toFixed(1) +
-        "s on moves 2–6, only " +
-        openingSlow.fastShare +
-        "% fast moves)",
-    });
-    families.add("timing");
   } else if (hasQuality && clockCorr?.flat) {
     findings.push({
       key: "timing",
@@ -295,22 +182,6 @@ export function scorecard(d: Data): Scorecard {
     });
     families.add("timing");
   }
-  // If both steady pace vs opponents AND slow copying opening fired together,
-  // note the opening tell separately (up to 1 extra timing point).
-  if (openingSlow?.suspicious && clues.clock?.repeated && hasQuality) {
-    findings.push({
-      key: "opening-pace",
-      weight: 1,
-      text:
-        "Even opening moves (2–6) took a median " +
-        openingSlow.median.toFixed(1) +
-        "s (only " +
-        openingSlow.fastShare +
-        "% played under 1.5s)",
-    });
-  }
-
-  // Time-pressure resilience (classic engine tell when paired with quality).
   if (
     moveQualityRaw >= 2 &&
     pressureGap &&
@@ -320,11 +191,11 @@ export function scorecard(d: Data): Scorecard {
       key: "pressure",
       weight: 1,
       text:
-        "Accuracy did not drop under 30s (" +
+        "Similar or smaller losses under time pressure (" +
         pressureGap.pressureLoss.toFixed(1) +
         "% loss vs " +
         pressureGap.normalLoss.toFixed(1) +
-        "% above 30s)",
+        "% with more time)",
     });
     families.add("pressure");
   }
@@ -356,23 +227,28 @@ export function scorecard(d: Data): Scorecard {
         report.flagged +
         " of " +
         report.n +
-        " games cleared the rating bar on their own",
+        " games stood out against matched opponents",
     });
     families.add("games");
   } else if (clues.repeated >= 3) {
     findings.push({
       key: "games",
       weight: 1,
-      text: `Against ${clues.repeated} different opponents, a game above the rating estimate also contained a precise stretch`,
+      text: `Against ${clues.repeated} different opponents, a standout game also contained a precise stretch`,
     });
     families.add("games");
   }
 
-  // Cap correlated move-quality findings (zscore + accuracy + mistakes + acpl)
+  // Cap correlated move-quality findings (weightedLoss + accuracy + mistakes + acpl)
   // at 4 pts total, and agreement (top1 + top2 + top3) at 4 pts total so no
   // single metric double-counts into a false positive — while a player beating
   // Top-1, Top-2, AND Top-3 together still lights up clearly.
-  const QUALITY_KEYS = new Set(["zscore", "accuracy", "mistakes", "acpl"]);
+  const QUALITY_KEYS = new Set([
+    "weightedLoss",
+    "accuracy",
+    "mistakes",
+    "acpl",
+  ]);
   const AGREE_KEYS = new Set(["top1", "top2", "agreement"]);
   const qualityPts = Math.min(
     4,
@@ -390,17 +266,12 @@ export function scorecard(d: Data): Scorecard {
     .filter((f) => !QUALITY_KEYS.has(f.key) && !AGREE_KEYS.has(f.key))
     .reduce((sum, f) => sum + f.weight, 0);
   const grade = qualityPts + agreePts + otherPts;
-  void agreementPts;
   const independentCount = families.size;
-  const strongZ = (zScore?.z ?? 0) >= 4.0;
-  const meetsReview =
-    (grade >= 6 && independentCount >= 2) ||
-    ((zScore?.z ?? 0) >= 3.5 && grade >= 5) ||
-    (strongZ && report.n >= 5);
+  const meetsReview = grade >= 6 && independentCount >= 2 && hasQuality;
 
   const headline =
     !hasQuality && clues.clock?.repeated
-      ? "Steadier clock than opponents, normal move quality"
+      ? "Steadier clock than opponents, no move-quality signal"
       : grade <= 2 && clues.runs.length >= 2
         ? "Precise stretches in " + clues.runs.length + " games"
         : !findings.length
@@ -423,25 +294,7 @@ export function scorecard(d: Data): Scorecard {
         ? "mixed"
         : "review";
 
-  // When nothing fired, say which number came closest, so a quiet report is
-  // still concrete.
-  let closest = "";
-  if (bar && report.measured != null && report.rating != null) {
-    const parts = [
-      "accuracy " +
-        report.measured +
-        "% vs " +
-        bar.accuracy.toFixed(1) +
-        "% expected",
-      "top-3 agreement " + top3 + "% vs " + bar.top3.toFixed(1) + "%",
-      mistakes +
-        "% of moves lost a pawn or more vs " +
-        bar.mistakes.toFixed(1) +
-        "%",
-    ];
-    if (zScore) parts.push("z = " + (zScore.z >= 0 ? "+" : "") + zScore.z.toFixed(1));
-    closest = " The measured play: " + parts.join(", ") + ".";
-  }
+  const closest = ` Accuracy averaged ${actual.accuracy.toFixed(1)}% vs ${bar.accuracy.toFixed(1)}% for opponents, top-three matches ${top3.toFixed(1)}% vs ${bar.top3.toFixed(1)}%, and big mistakes ${mistakes.toFixed(1)}% vs ${bar.mistakes.toFixed(1)}%.`;
   const verdict = !findings.length
     ? "No measure crossed our review thresholds." + closest
     : level === "none"
@@ -452,43 +305,20 @@ export function scorecard(d: Data): Scorecard {
           findings.map((f) => f.text).join("; ") +
           ". Good preparation, an underrated account, or a favourable run of positions can also explain it."
         : grade <= 7
-          ? "The play cleared its rating bar across multiple independent signals and games. Only the platform can confirm what happened off the board."
-          : "Several independent measures crossed our review thresholds. Only the platform can confirm what happened off the board.";
+          ? "Several patterns stood out against this group of opponents. Only the platform can confirm what happened off the board."
+          : "Several measures crossed our review thresholds. Only the platform can confirm what happened off the board.";
 
-  // A thin sample still gets a read, labeled as one. A glimpse — one or two
-  // qualifying games — gets the numbers with the weight stated plainly:
-  // an anecdote, not a pattern.
   const thin = report.tier === "thin";
-  const glimpse = report.tier === "glimpse";
   const thinNote = thin
-    ? "First read on a thin sample (" +
-      report.n +
-      " games, " +
-      report.decisions +
-      " moves checked) — add more games before drawing conclusions. "
-    : "";
-  const glimpseNote = glimpse
-    ? "Glimpse only: " +
-      report.n +
-      (report.n === 1 ? " qualifying game" : " qualifying games") +
-      " with " +
-      report.decisions +
-      " moves checked. That is an anecdote, not a pattern — a single game can be brilliant or awful in ordinary play. "
+    ? "First read on a thin sample. Check more games before drawing conclusions. "
     : "";
   return {
     level,
     clues,
     clockCorr,
     grade,
-    headline: glimpse
-      ? "A first glimpse, nothing more"
-      : thin
-        ? "First read: " + headline
-        : headline,
-    verdict: glimpse
-      ? glimpseNote +
-        (findings.length ? "See the individual observations below." : closest)
-      : thinNote + verdict,
+    headline: thin ? "First read: " + headline : headline,
+    verdict: thinNote + verdict,
     findings,
     closest,
   };

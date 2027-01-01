@@ -459,16 +459,6 @@
   background: linear-gradient(90deg, #43b568 0%, #86d36f 26%, #e7bd4b 52%, #e87a42 76%, #d94c4c 100%);
   box-shadow: inset 0 1px 3px #00000066;
 }
-.meter-baseline {
-  position: absolute;
-  left: 0;
-  width: 30%;
-  top: -3px;
-  bottom: -3px;
-  border-radius: 999px 0 0 999px;
-  border: 1px dashed #d5f9d877;
-  pointer-events: none;
-}
 .meter-range {
   position: absolute;
   top: -4px;
@@ -554,10 +544,10 @@
   font-size: 12.5px;
   color: #abc2b7;
 }
-/* 8-card diagnostic grid with shaded normal-range brackets */
+/* Diagnostic grid with matched opponent ranges */
 .diag-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 0 0 16px;
 }

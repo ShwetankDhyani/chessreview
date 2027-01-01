@@ -167,10 +167,28 @@ export async function fairGames(req, res) {
           .filter((s) => s.trim())
           .map((s) => JSON.parse(s))
           .filter(
-            (g) => g.variant === "standard" && g.status !== "started" && g.pgn,
+            (g) =>
+              g.variant === "standard" &&
+              g.rated === true &&
+              g.speed === speed &&
+              (!g.perf || g.perf === speed) &&
+              !["created", "started", "aborted", "noStart"].includes(
+                g.status,
+              ) &&
+              g.pgn,
           )
           .slice(0, 30)
-          .map((g) => ({ pgn: g.pgn, url: "https://lichess.org/" + g.id })),
+          .map((g) => ({
+            pgn: g.pgn,
+            url: "https://lichess.org/" + g.id,
+            platform,
+            speed: g.speed,
+            whiteRating: g.players?.white?.rating,
+            blackRating: g.players?.black?.rating,
+            provisional: Boolean(
+              g.players?.white?.provisional || g.players?.black?.provisional,
+            ),
+          })),
       );
     }
     const base = "https://api.chess.com/pub/player/" + name + "/games/";
@@ -182,7 +200,14 @@ export async function fairGames(req, res) {
       const data = await (await get(base + month)).json();
       for (const g of data.games.reverse()) {
         if (g.rated && g.rules === "chess" && g.time_class === speed && g.pgn)
-          out.push({ pgn: g.pgn, url: g.url });
+          out.push({
+            pgn: g.pgn,
+            url: g.url,
+            platform,
+            speed: g.time_class,
+            whiteRating: g.white?.rating,
+            blackRating: g.black?.rating,
+          });
         if (out.length === 30) return send(200, out);
       }
     }

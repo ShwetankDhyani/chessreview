@@ -8,36 +8,31 @@ export function Strength({ review }: { review: Review }) {
   if (!review.range) return null;
   const { score, low, high } = review.range;
   const { percent, flagged, n } = review.report;
-  const band =
-    score < 30
-      ? { label: "Looks clean", tone: "clean" }
-      : score < 55
-        ? { label: "Unclear — worth watching", tone: "watch" }
-        : { label: "Engine-like pattern", tone: "flag" };
+  const band = {
+    none: { label: "No strong pattern", tone: "clean" },
+    mixed: { label: "Mixed signals", tone: "watch" },
+    review: { label: "Worth reviewing", tone: "flag" },
+  }[review.card.level];
   return (
     <section
       className="strength suspicion-meter"
       data-band={band.tone}
-      aria-label="Suspicion index from clean to engine-like"
+      aria-label="Strength of observed patterns"
     >
       <div className="meter-head">
         <div>
           <strong>{score}</strong>
           <span>/100</span>
         </div>
-        <em data-band={band.tone}>{band.label}</em>
+        <em data-band={band.tone}>Pattern strength</em>
       </div>
       <div
         className="meter-track"
         role="img"
         aria-label={
-          score +
-          " out of 100 on the clean-to-engine-like scale. " +
-          band.label +
-          "."
+          score + " out of 100 for pattern strength. " + band.label + "."
         }
       >
-        <div className="meter-baseline" title="Typical honest player range (0–30)" />
         {high > low && (
           <div
             className="meter-range"
@@ -47,20 +42,17 @@ export function Strength({ review }: { review: Review }) {
         <i className="meter-pin" style={{ left: score + "%" }} />
       </div>
       <div className="meter-ends">
-        <span>0 · Clean</span>
-        <span>35–60 · Unclear</span>
-        <span>100 · Engine</span>
+        <span>0 · Weaker signals</span>
+        <span>100 · Stronger signals</span>
       </div>
       <p className="meter-note">
-        <b>{flagged} of {n} games ({percent}%)</b> beat their rating estimate
-        {percent != null && percent < 20
-          ? " — normal for honest play (50%+ is unusual)."
-          : percent != null && percent < 50
-            ? " — mixed; some honest runs look like this."
-            : " — unusually high for one rating level."}
+        <b>
+          {flagged} of {n} games ({percent}%)
+        </b>{" "}
+        stood out against the matched group.
       </p>
       <p className="meter-disclaimer">
-        Typical honest players score <b>0–30</b>. Pattern index only — not a
+        The index measures patterns in these games. It cannot give the
         probability of cheating.
       </p>
     </section>
@@ -97,14 +89,15 @@ function RangeBar({
   status: "clean" | "watch" | "flag";
 }) {
   const span = Math.max(1, max - min);
-  const pct = (v: number) => Math.max(0, Math.min(100, ((v - min) * 100) / span));
+  const pct = (v: number) =>
+    Math.max(0, Math.min(100, ((v - min) * 100) / span));
   return (
     <div className="diag-bar" aria-hidden="true">
       <div
         className="diag-normal"
         style={{
           left: pct(low) + "%",
-          width: Math.max(4, pct(high) - pct(low)) + "%",
+          width: Math.max(0.5, pct(high) - pct(low)) + "%",
         }}
       />
       <i
@@ -116,162 +109,119 @@ function RangeBar({
   );
 }
 
-export function VerdictChecklist({
-  review,
-  speed,
-}: {
-  review: Review;
-  speed: string;
-}) {
+export function VerdictChecklist({ review }: { review: Review }) {
   if (!review.range) return null;
   const { report, card, eligible } = review;
   const bar = report.bar;
   if (!bar) return null;
 
-  const t1 = eligible.top1 ?? 0;
-  const t2 = eligible.top2 ?? 0;
-  const t3 = eligible.top3All ?? 0;
-  const acplVal = eligible.trimmedAvgAcpl ?? eligible.avgAcpl ?? 0;
-  const accVal = eligible.perGameMeanAcc ?? report.measured ?? 0;
+  const actual = report.actual;
+  if (!actual) return null;
   const gamePct = report.percent ?? 0;
-
-  const statusHigh = (v: number, est: number, band: number, strong: number) =>
-    v >= est + strong ? "flag" : v >= est + band ? "watch" : "clean";
-  const statusLow = (v: number, est: number, band: number, strong: number) =>
-    v <= est - strong ? "flag" : v <= est - band ? "watch" : "clean";
-
-  const hasClockFinding = card.findings.some(
-    (f) => (f.key === "timing" || f.key === "opening-pace") && f.weight > 0,
-  );
-  const clockStatus: "clean" | "watch" | "flag" =
-    hasClockFinding && card.clues.clock?.repeated && eligible.openingSlow?.suspicious
-      ? "flag"
-      : hasClockFinding
-        ? "watch"
-        : "clean";
-  const clockValue =
-    card.clues.clock?.repeated && eligible.openingSlow?.suspicious
-      ? "Even & slow opening"
-      : card.clues.clock?.repeated
-        ? "Steadier than rivals"
-        : eligible.openingSlow?.suspicious
-          ? `Slow opening (${eligible.openingSlow.median.toFixed(1)}s)`
-          : eligible.clock
-            ? "Natural"
-            : "No clocks";
-  const clockHelp = card.clues.clock?.repeated
-    ? `Pace varied less than opponents in ${card.clues.clock.steadier} of ${card.clues.clock.total} games.`
-    : eligible.openingSlow?.suspicious
-      ? `Moves 2–6 took a median ${eligible.openingSlow.median.toFixed(1)}s (only ${eligible.openingSlow.fastShare}% quick moves).`
-      : "Humans think longer on hard moves and rush easy ones.";
-
+  const status = (key: string): RangeCard["status"] => {
+    const weight = card.findings.find((f) => f.key === key)?.weight ?? 0;
+    return weight >= 2 ? "flag" : weight ? "watch" : "clean";
+  };
+  const metric = (
+    key: "top1" | "top2" | "top3" | "mistakes" | "accuracy" | "acpl",
+    label: string,
+    help: string,
+  ): RangeCard => {
+    const format = (v: number) =>
+      key === "acpl" ? (v / 100).toFixed(2) : v.toFixed(1) + "%";
+    return {
+      label,
+      help,
+      value: format(actual[key]) + (key === "acpl" ? " pawns" : ""),
+      rangeLabel: `Peers · ${format(bar.low[key])}–${format(bar.high[key])}`,
+      low: bar.low[key],
+      high: bar.high[key],
+      actual: actual[key],
+      max: key === "acpl" ? Math.max(100, bar.high.acpl, actual.acpl) : 100,
+      status: status(key === "top3" ? "agreement" : key),
+    };
+  };
+  const clockFinding = card.findings.find((f) => f.key === "timing");
+  const clockValue = card.clues.clock?.repeated
+    ? "Steadier than rivals"
+    : eligible.clock
+      ? eligible.clock.median + " median"
+      : "Too few readings";
+  const clockHelp =
+    clockFinding?.text ??
+    "Time spent thinking varies with the clock and position.";
   const spread = eligible.spread;
-  const spreadStatus: "clean" | "watch" | "flag" =
-    spread != null && spread <= 4 && accVal >= bar.accuracy + 4
-      ? "flag"
-      : spread != null && spread <= 6 && accVal >= bar.accuracy + 3
-        ? "watch"
-        : "clean";
-
   const cards: RangeCard[] = [
-    {
-      label: "Top engine move",
-      value: `${t1.toFixed(1)}%`,
-      rangeLabel: `normal: ${Math.round(bar.top1 - 5)}–${Math.round(bar.top1 + 5)}%`,
-      actual: t1,
-      low: bar.top1 - 5,
-      high: bar.top1 + 5,
-      min: 10,
-      max: 75,
-      status: statusHigh(t1, bar.top1, 5, 8),
-      help: "How often they played Stockfish's #1 choice.",
-    },
-    {
-      label: "Top-2 moves",
-      value: `${t2.toFixed(1)}%`,
-      rangeLabel: `normal: ${Math.round(bar.top2 - 5.5)}–${Math.round(bar.top2 + 5.5)}%`,
-      actual: t2,
-      low: bar.top2 - 5.5,
-      high: bar.top2 + 5.5,
-      min: 20,
-      max: 88,
-      status: statusHigh(t2, bar.top2, 5.5, 9),
-      help: "How often their move was #1 or #2.",
-    },
-    {
-      label: "Top-3 moves",
-      value: `${t3.toFixed(1)}%`,
-      rangeLabel: `normal: ${Math.round(bar.top3 - 5.5)}–${Math.round(bar.top3 + 5.5)}%`,
-      actual: t3,
-      low: bar.top3 - 5.5,
-      high: bar.top3 + 5.5,
-      min: 30,
-      max: 95,
-      status: statusHigh(t3, bar.top3, 5.5, 9),
-      help: "How often their move was in the top three.",
-    },
-    {
-      label: "Mistake size (trimmed)",
-      value: `${(acplVal / 100).toFixed(2)} pawns`,
-      rangeLabel: `typical: ~${(bar.acpl / 100).toFixed(2)} pawns`,
-      actual: acplVal,
-      low: Math.max(10, bar.acpl - 10),
-      high: bar.acpl + 12,
-      min: 0,
-      max: 110,
-      status: statusLow(acplVal, bar.acpl, 12, 24),
-      help: "Average loss per move (drops worst 10% so 1 blunder can't hide engine play).",
-    },
-    {
-      label: "Per-game accuracy",
-      value: `${accVal.toFixed(1)}%`,
-      rangeLabel: `typical for ${report.rating} ${speed}: ~${Math.round(bar.accuracy)}%`,
-      actual: accVal,
-      low: bar.accuracy - 4,
-      high: bar.accuracy + 4,
-      min: 45,
-      max: 98,
-      status: statusHigh(accVal, bar.accuracy, 5, 10),
-      help: "Average accuracy across games (not crushed by one lost game).",
-    },
+    metric(
+      "top1",
+      "Top engine move",
+      "How often they played Stockfish’s first choice.",
+    ),
+    metric(
+      "top2",
+      "Top-2 moves",
+      "How often they picked one of the first two choices.",
+    ),
+    metric(
+      "top3",
+      "Top-3 moves",
+      "How often they picked one of the first three choices.",
+    ),
+    metric(
+      "acpl",
+      "Mistake size (trimmed)",
+      "Average loss after removing the worst 10% of moves in each game.",
+    ),
+    metric(
+      "accuracy",
+      "Accuracy",
+      "ChessReview’s score for the checked moves. A full game review uses different positions.",
+    ),
+    metric(
+      "mistakes",
+      "Big mistakes",
+      "Share of decisions that gave up at least one pawn of advantage.",
+    ),
     {
       label: "Move timing",
       value: clockValue,
-      rangeLabel: eligible.openingSlow
-        ? `opening median: ${eligible.openingSlow.median.toFixed(1)}s`
-        : "clock rhythm check",
-      status: clockStatus,
+      rangeLabel:
+        eligible.openingMedian != null
+          ? `opening median: ${eligible.openingMedian.toFixed(1)}s`
+          : "clock rhythm check",
+      status: status("timing"),
       help: clockHelp,
     },
     {
       label: "Consistency",
       value: spread != null ? `${spread.toFixed(1)} pts` : "—",
-      rangeLabel: "typical swing: 7–14 pts",
-      status: spreadStatus,
+      rangeLabel: "Game-to-game spread",
+      status: status("consistency"),
       help: "Everyone has good and bad games; tiny swing at high accuracy is unusual.",
     },
     {
       label: "Standout games",
       value: `${report.flagged} of ${report.n}`,
-      rangeLabel: `${gamePct}% · normal: under 20%`,
-      status: gamePct >= 50 ? "flag" : gamePct >= 25 ? "watch" : "clean",
-      help: "High count catches occasional assistance even when overall averages look normal.",
+      rangeLabel: `${gamePct}% of matched games`,
+      status: status("games"),
+      help: "Games with higher accuracy and either more top-three matches or fewer big mistakes.",
     },
   ];
 
   return (
-    <section className="diag-grid" aria-label="Diagnostic metrics with normal ranges">
+    <section
+      className="diag-grid"
+      aria-label="Diagnostic metrics and matched opponent ranges"
+    >
       {cards.map((c) => (
         <article key={c.label} className="diag-card" data-status={c.status}>
           <div className="diag-top">
             <span>{c.label}</span>
-            <em data-status={c.status}>
-              {c.status === "flag"
-                ? "High"
-                : c.status === "watch"
-                  ? "Watch"
-                  : "Normal"}
-            </em>
+            {c.status !== "clean" && (
+              <em data-status={c.status}>
+                {c.status === "flag" ? "High" : "Watch"}
+              </em>
+            )}
           </div>
           <strong>{c.value}</strong>
           <small>{c.rangeLabel}</small>
@@ -359,7 +309,7 @@ export function Comparisons({
   return (
     <section className="compare" aria-label="Rating comparisons">
       <div className="compare-head">
-        <h3>How did they play for their rating?</h3>
+        <h3>How did they compare with these opponents?</h3>
         <span>
           Median rating {report.rating} · {speed} · {report.decisions}{" "}
           qualifying moves
@@ -369,18 +319,15 @@ export function Comparisons({
         {metrics.map((m) => {
           const isMistakes = m.name === "Big mistakes";
           const delta = +(m.actual - m.estimate).toFixed(1);
-          const suspicious = isMistakes ? delta <= -4 : delta >= 5;
-          const note = isMistakes
-            ? delta > 2
-              ? " · more mistakes (typical)"
-              : delta <= -4
-                ? " · fewer than usual"
-                : " · on target"
-            : delta >= 5
-              ? " · above typical"
-              : delta <= -5
-                ? " · below typical"
-                : " · on target";
+          const suspicious = isMistakes
+            ? m.estimate - m.actual >= m.gap
+            : m.actual - m.estimate >= m.gap;
+          const note =
+            delta > 0
+              ? " · above peers"
+              : delta < 0
+                ? " · below peers"
+                : " · equal";
           return (
             <div key={m.name} data-suspicious={suspicious}>
               <div>
@@ -399,22 +346,22 @@ export function Comparisons({
               </div>
               <div>
                 <b>{m.actual.toFixed(1)}%</b>
-                <span>Expected {m.estimate.toFixed(1)}%</span>
+                <span>Peer median {m.estimate.toFixed(1)}%</span>
               </div>
               <p>
                 {m.name === "Accuracy"
                   ? "How well moves kept the player’s chances alive."
                   : m.name === "Top 3 matches"
                     ? "How often they picked one of Stockfish’s three best moves."
-                    : "How often a move gave up at least a pawn’s worth of advantage. Higher = more human blunders."}
+                    : "How often a move gave up at least a pawn’s worth of advantage."}
               </p>
             </div>
           );
         })}
       </div>
       <p className="estimate-note">
-        White marks show ChessReview’s estimates for this rating and speed. The
-        differences above are in percentage points.
+        White marks show the median for matched opponents. The differences above
+        are in percentage points.
       </p>
       <div className="pair-section">
         <div>

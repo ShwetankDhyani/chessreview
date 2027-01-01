@@ -111,6 +111,7 @@ export async function accountStatus(
 }
 
 export type AccountContext = {
+  rating: number | null;
   status: BanStatus | null;
   joined: number | null;
   ageDays: number | null;
@@ -131,6 +132,7 @@ export async function accountContext(
 ): Promise<AccountContext> {
   const lower = name.toLowerCase();
   const base: AccountContext = {
+    rating: null,
     status: null,
     joined: null,
     ageDays: null,
@@ -141,20 +143,28 @@ export async function accountContext(
   const now = Date.now();
   if (platform === "Lichess") {
     try {
-      const r = await fetch("https://lichess.org/api/user/" + lower, { signal });
+      const r = await fetch("https://lichess.org/api/user/" + lower, {
+        signal,
+      });
       if (r.ok) {
         const u = await r.json();
         const status = classify(platform, u);
         remember(platform + ":" + lower, status);
-        const joined = Number.isFinite(u.createdAt) ? Number(u.createdAt) : null;
-        const all = Number.isInteger(u.count?.all) ? Number(u.count.all) : null;
-        const win = Number.isInteger(u.count?.win) ? Number(u.count.win) : null;
+        const joined = Number.isFinite(u.createdAt)
+          ? Number(u.createdAt)
+          : null;
+        const perf = u.perfs?.[speed];
         return {
           status,
           joined,
-          ageDays: joined != null ? Math.max(0, Math.floor((now - joined) / 86400000)) : null,
-          games: all,
-          winRate: all && win != null && all > 0 ? Math.round((100 * win) / all) : null,
+          ageDays:
+            joined != null
+              ? Math.max(0, Math.floor((now - joined) / 86400000))
+              : null,
+          games: Number.isInteger(perf?.games) ? perf.games : null,
+          rating: Number.isInteger(perf?.rating) ? perf.rating : null,
+          // count.win covers all formats. A format win rate isn't in this response.
+          winRate: null,
           title: u.title || null,
         };
       }
@@ -167,24 +177,23 @@ export async function accountContext(
   try {
     const [pr, sr] = await Promise.all([
       fetch("https://api.chess.com/pub/player/" + lower, { signal }),
-      fetch("https://api.chess.com/pub/player/" + lower + "/stats", { signal }).catch(() => null),
+      fetch("https://api.chess.com/pub/player/" + lower + "/stats", {
+        signal,
+      }).catch(() => null),
     ]);
     if (pr.ok) {
       const u = await pr.json();
       const status = classify(platform, u);
       remember(platform + ":" + lower, status);
       const joined = Number.isFinite(u.joined) ? Number(u.joined) * 1000 : null;
+      let rating: number | null = null;
       let games: number | null = null;
       let winRate: number | null = null;
       if (sr?.ok) {
         const stats = await sr.json();
-        const key =
-          speed === "bullet"
-            ? "chess_bullet"
-            : speed === "rapid"
-              ? "chess_rapid"
-              : "chess_blitz";
-        const rec = stats?.[key]?.record;
+        const perf = stats?.["chess_" + speed];
+        rating = Number.isInteger(perf?.last?.rating) ? perf.last.rating : null;
+        const rec = perf?.record;
         if (rec) {
           const w = Number(rec.win || 0);
           const l = Number(rec.loss || 0);
@@ -199,8 +208,12 @@ export async function accountContext(
       return {
         status,
         joined,
-        ageDays: joined != null ? Math.max(0, Math.floor((now - joined) / 86400000)) : null,
+        ageDays:
+          joined != null
+            ? Math.max(0, Math.floor((now - joined) / 86400000))
+            : null,
         games,
+        rating,
         winRate,
         title: u.title || null,
       };
