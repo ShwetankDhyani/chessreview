@@ -45,6 +45,22 @@ export function ColorChoice({
   );
 }
 
+function frequentChoices(games: ParsedGame[], color: "white" | "black") {
+  const counts = new Map<string, number>();
+  for (const g of games) {
+    if (g.color !== color || !g.line) continue;
+    const [first, reply] = g.line.split(" ");
+    if (!first || (color === "black" && !reply)) continue;
+    const key = "1. " + first + (color === "black" ? " " + reply : "");
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return [...counts]
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, 2)
+    .map(([line, n]) => line + " ×" + n)
+    .join(" · ");
+}
+
 export function MatchupPanel({
   a,
   b,
@@ -105,9 +121,24 @@ export function MatchupPanel({
                   );
                 })}
               </div>
+              {(["white", "black"] as const).map((color) => {
+                if (
+                  mode !== "balanced" &&
+                  ((mode === "a_white") === (i === 0)) !== (color === "white")
+                )
+                  return null;
+                const choices = frequentChoices(player, color);
+                return (
+                  choices && (
+                    <small key={color} className="mp-common-moves">
+                      {color === "white" ? "As White" : "As Black"} · {choices}
+                    </small>
+                  )
+                );
+              })}
               <small>
                 {recent.length
-                  ? `Last ${recent.length} · ${score(recent)}% score · Last played ${new Date(recent[0].endTime).toISOString().slice(0, 10)}`
+                  ? `Last ${recent.length} · ${score(recent)}% score · Latest game in sample ${new Date(recent[0].endTime).toISOString().slice(0, 10)}`
                   : "No matching games"}
               </small>
             </article>

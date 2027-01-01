@@ -326,7 +326,7 @@ export default function MatchPredictor() {
           </h1>
           <p>
             {platform === "fide"
-              ? "Find two players by name or FIDE ID. See how a ten-game match might go in standard, rapid or blitz."
+              ? "Choose two players by name or FIDE ID. We’ll check their ratings and look for recent tournament games, color results and opening choices."
               : "Compare recent form, results with each color and openings both players know. Choose Chess.com, Lichess or FIDE."}
           </p>
         </header>
