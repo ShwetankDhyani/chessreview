@@ -17,6 +17,7 @@ import {
   type ColorMode,
   type FactorItem,
 } from "./model";
+import FidePredictor from "./FidePredictor";
 import "./predictor.css";
 
 type LinkedProfile = { name: string; platform: "chesscom" | "lichess" };
@@ -134,18 +135,18 @@ function FactorCard({
 export default function MatchPredictor() {
   const linked = useMemo(() => readActiveProfile(), []);
   const [searchParams] = useSearchParams();
-  const [platform, setPlatform] = useState<PredictorPlatform>(
-    searchParams.get("p") === "lichess"
+  const [platform, setPlatform] = useState<PredictorPlatform | "fide">(
+    searchParams.get("p") === "fide" ? "fide" : searchParams.get("p") === "lichess"
       ? "lichess"
       : searchParams.get("p") === "chesscom"
         ? "chesscom"
         : (linked?.platform ?? "chesscom"),
   );
   const [playerAInput, setPlayerAInput] = useState(
-    searchParams.get("a") || linked?.name || "",
+    (searchParams.get("p") !== "fide" && searchParams.get("a")) || linked?.name || "",
   );
   const [playerBInput, setPlayerBInput] = useState(
-    searchParams.get("b") || searchParams.get("u") || "",
+    searchParams.get("p") === "fide" ? "" : searchParams.get("b") || searchParams.get("u") || "",
   );
   const [speed, setSpeed] = useState<PredictorSpeed>(
     (["bullet", "blitz", "rapid"].includes(searchParams.get("s") || "")
@@ -166,7 +167,7 @@ export default function MatchPredictor() {
   usePageSeo({
     title: "Chess Match Predictor — Win / Draw / Loss Odds | ChessReview",
     description:
-      "Compare two Chess.com or Lichess profiles across Elo, recent form, tilt, time trouble, speed fit, color splits, and direct head-to-head to predict Win / Draw / Loss odds. Free, no sign-up.",
+      "Predict Chess.com and Lichess matches from recent games or compare FIDE players by name or ID for standard, rapid and blitz score projections.",
     path: "/predictor",
   });
 
@@ -234,7 +235,7 @@ export default function MatchPredictor() {
   }
 
   useEffect(() => {
-    if (autoRan.current) return;
+    if (autoRan.current || platform === "fide" || searchParams.get("p") === "fide") return;
     const qa = searchParams.get("a") || linked?.name || "";
     const qb = searchParams.get("b") || searchParams.get("u") || "";
     if (qa && qb && qa.toLowerCase() !== qb.toLowerCase()) {
@@ -250,6 +251,7 @@ export default function MatchPredictor() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (platform === "fide") return;
     void runPredict(playerAInput, playerBInput, platform, speed);
   };
 
@@ -280,6 +282,26 @@ export default function MatchPredictor() {
     }
   };
 
+  const platformField = (
+    <label>
+      Platform
+      <select
+        value={platform}
+        onChange={(event) => {
+          abortRef.current?.abort();
+          setPair(null);
+          setError("");
+          setLoading(false);
+          setPlatform(event.target.value as PredictorPlatform | "fide");
+        }}
+      >
+        <option value="chesscom">Chess.com</option>
+        <option value="lichess">Lichess</option>
+        <option value="fide">FIDE</option>
+      </select>
+    </label>
+  );
+
   return (
     <SiteChrome title="Match Predictor">
       <main className="mp">
@@ -287,36 +309,30 @@ export default function MatchPredictor() {
           <span>▣ &nbsp; CHESSREVIEW &nbsp; / &nbsp; MATCH LAB</span>
           <i />
           <span>
-            {loading ? "ANALYZING PROFILES" : pair ? "PREDICTION READY" : "● READY"}
+            {platform === "fide" ? "FIDE RATINGS" : loading ? "ANALYZING PROFILES" : pair ? "PREDICTION READY" : "● READY"}
           </span>
         </div>
 
         <header className="mp-hero">
           <MatchArt />
-          <small>Free multi-factor chess odds</small>
+          <small>{platform === "fide" ? "Over-the-board chess" : "Free multi-factor chess odds"}</small>
           <h1>
             Match <i>Predictor</i>
           </h1>
           <p>
-            Pit any two Chess.com or Lichess players head-to-head. We combine
-            rating, recent form, format speed, color splits, tilt psychology,
-            flagging habits, fatigue, and endgame grit into Win / Draw / Loss
-            odds.
+            {platform === "fide"
+              ? "Find two players by name or FIDE ID. See how a ten-game match might go in standard, rapid or blitz."
+              : "Compare Chess.com or Lichess players using recent games, form and head-to-head results. Choose FIDE for an over-the-board rating comparison."}
           </p>
         </header>
 
+        {platform === "fide" ? (
+          <FidePredictor params={searchParams} platform={platformField} />
+        ) : (
+        <>
         <form className="mp-form" onSubmit={onSubmit}>
           <div className="mp-form-grid">
-            <label>
-              Platform
-              <select
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value as PredictorPlatform)}
-              >
-                <option value="chesscom">Chess.com</option>
-                <option value="lichess">Lichess</option>
-              </select>
-            </label>
+            {platformField}
             <label>
               Player A
               <input
@@ -571,6 +587,8 @@ export default function MatchPredictor() {
               </div>
             </details>
           </section>
+        )}
+        </>
         )}
       </main>
     </SiteChrome>
