@@ -154,3 +154,54 @@ export function project(a: Profile, b: Profile, format: Format) {
   const tenths = Math.round(100 / (1 + 10 ** ((rb - ra) / 400)));
   return { a: tenths / 10, b: (100 - tenths) / 10, gap: Math.abs(ra - rb) };
 }
+
+export type History = Record<Format, number[]>;
+export async function fideHistory(
+  id: number,
+  signal: AbortSignal,
+): Promise<History> {
+  const key = "cr_fide_history_v1";
+  type Snapshot = { id: number; checked: number; history: History };
+  const cache = () => {
+    const rows = safeGetJson<Snapshot[]>(key, []);
+    return Array.isArray(rows)
+      ? rows.filter(
+          (r) =>
+            r &&
+            r.checked <= Date.now() &&
+            Date.now() - r.checked < day &&
+            formats.every((f) => Array.isArray(r.history?.[f])),
+        )
+      : [];
+  };
+  const saved = cache().find((r) => r.id === id);
+  if (saved) return saved.history;
+  const json = (await request("/" + id + "/ratings", signal)) as Record<
+    string,
+    unknown
+  >;
+  const history: History = { standard: [], rapid: [], blitz: [] };
+  for (const f of formats) {
+    const rows = json?.[f];
+    if (Array.isArray(rows))
+      history[f] = rows
+        .filter(
+          (v) =>
+            Number.isInteger(v) &&
+            v > 1900000000 &&
+            v % 10000 > 0 &&
+            v % 10000 < 4000,
+        )
+        .slice(-15);
+  }
+  safeSetItem(
+    key,
+    JSON.stringify(
+      [
+        { id, checked: Date.now(), history },
+        ...cache().filter((r) => r.id !== id),
+      ].slice(0, 24),
+    ),
+  );
+  return history;
+}
