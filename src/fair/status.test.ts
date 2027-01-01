@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   statusLabel,
   accountStatus,
+  accountContext,
   opponentStatus,
   playerProfile,
 } from "./status";
@@ -144,4 +145,44 @@ it("retries blocked lookups through the platform proxy without treating missing 
   );
   expect(await accountStatus("Chess.com", "blocked")).toBe("fair_play");
   expect(await accountStatus("Chess.com", "missing")).toBeNull();
+});
+
+it("never substitutes total Lichess games or another format’s rating", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url) =>
+      response(
+        String(url).includes("lichess")
+          ? {
+              count: { all: 499, win: 350 },
+              perfs: {
+                blitz: { rating: 2110, games: 20 },
+                rapid: { rating: 1790, games: 85 },
+              },
+            }
+          : {
+              chess_blitz: { last: { rating: 1975 } },
+              chess_rapid: {
+                last: { rating: 1555 },
+                record: { win: 10, loss: 8, draw: 2 },
+              },
+            },
+      ),
+    ),
+  );
+  expect(await accountContext("Lichess", "test", "rapid")).toMatchObject({
+    rating: 1790,
+    games: 85,
+    winRate: null,
+  });
+  expect(await accountContext("Lichess", "test", "bullet")).toMatchObject({
+    rating: null,
+    games: null,
+    winRate: null,
+  });
+  expect(await accountContext("Chess.com", "test", "rapid")).toMatchObject({
+    rating: 1555,
+    games: 20,
+    winRate: 50,
+  });
 });

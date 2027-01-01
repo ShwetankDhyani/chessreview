@@ -1,3 +1,4 @@
+import { pressureCutoff } from "./clockReview";
 import type { Row } from "./scan";
 import type { evidence } from "./evidence";
 
@@ -84,7 +85,9 @@ function median(values: number[]) {
 function rhythm(rows: Row[]) {
   const times = rows
     .flatMap((r) =>
-      r.remaining != null && r.remaining > 30 && r.seconds != null
+      r.remaining != null &&
+      r.remaining > pressureCutoff(r) &&
+      r.seconds != null
         ? [Math.round(r.seconds * 10)]
         : [],
     )

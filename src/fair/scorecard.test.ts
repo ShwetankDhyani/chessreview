@@ -14,6 +14,8 @@ function row(
 ): Row {
   return {
     game,
+    platform: "Chess.com",
+    speed: "blitz",
     opponent,
     peer: false,
     rank: good ? 1 : 0,
@@ -38,12 +40,22 @@ function row(
     ],
   } as Row;
 }
-const sample = (goods: boolean[], seconds = 3) =>
+const playerSample = (goods: boolean[], seconds = 3) =>
   goods.flatMap((good, g) =>
     Array.from({ length: 24 }, (_, i) =>
       row(g, "Opponent " + g, good, i, 1500, seconds),
     ),
   );
+const sample = (goods: boolean[], seconds = 3) => {
+  const own = playerSample(goods, seconds);
+  return [
+    ...own,
+    ...own.map((r, i) => ({
+      ...row(r.game, r.opponent, i % 3 === 0, i % 24),
+      peer: true,
+    })),
+  ];
+};
 
 it("states the measured numbers even when nothing fired", () => {
   const card = scorecard(evidence(sample([false, false, false, false, false])));
@@ -51,7 +63,7 @@ it("states the measured numbers even when nothing fired", () => {
   expect(card.headline).toBe("No broad pattern stood out");
   expect(card.level).toBe("none");
   expect(card.verdict).toContain("% vs");
-  expect(card.verdict).toContain("expected");
+  expect(card.verdict).toContain("opponents");
 });
 it("grades weak single signals differently from strong combined ones", () => {
   const weak = scorecard(evidence(sample([true, false, false, false, false])));
@@ -87,12 +99,9 @@ it("labels a thin sample as a first read", () => {
 });
 it("gives one qualifying game a glimpse with the weight stated", () => {
   const card = scorecard(evidence(sample([true])));
-  expect(card.headline).toBe("A first glimpse, nothing more");
-  expect(card.verdict).toContain("anecdote, not a pattern");
-  expect(card.verdict).toContain("1 qualifying game");
-  // The findings still carry their own numbers.
-  expect(card.findings.length).toBeGreaterThan(0);
-  expect(card.findings.every((f) => /\d/.test(f.text))).toBe(true);
+  expect(card.headline).toContain("Too little");
+  expect(card.verdict).toContain("four different matched opponents");
+  expect(card.findings).toEqual([]);
 });
 it("keeps timing and streak signals out of quiet reports", () => {
   const card = scorecard(evidence(sample([false, false, false, false, false])));
@@ -142,19 +151,18 @@ it("excludes short and unrated games from all score inputs", () => {
 });
 it("compares both sides on the shared games only", () => {
   const rows = sample([true, false, false, false, false]);
-  const other = sample([false, true])
-    .map((r) => ({ ...r, peer: true }))
-    .slice(0, 30);
-  const c = comparison(evidence([...rows, ...other]));
+  const c = comparison(evidence(rows.filter((r) => !r.peer || r.game !== 4)));
   expect(c.peerLine).toContain(
-    "1 shared game, the player stood out in 1 and opponents in 0",
+    "4 shared games, the player stood out in 1 and opponents in 0",
   );
-  expect(c.report.n).toBe(5);
+  expect(c.report.n).toBe(4);
 });
 
 it("finds short precise stretches buried in otherwise uneven games", () => {
   const rows = sample([false, false, false, false, false]).map((r, i) =>
-    i % 24 >= 8 && i % 24 < 16 ? { ...r, rank: 1, match: true, loss: 0 } : r,
+    !r.peer && i % 24 >= 8 && i % 24 < 16
+      ? { ...r, rank: 1, match: true, loss: 0 }
+      : r,
   );
   const c = comparison(evidence(rows));
   expect(c.card.clues.runs).toHaveLength(5);
@@ -169,7 +177,7 @@ it("counts each game once, ignores forced or decided moves, and never bridges lo
   const rows = sample([true, true, true, true, true])
     .filter((r, i) => i % 24 < 10)
     .map((r, i) => {
-      if (i % 10 >= 3) return r;
+      if (r.peer || i % 10 >= 3) return r;
       if (r.game === 1 || r.game === 2)
         return {
           ...r,
@@ -212,7 +220,7 @@ it("credits repeated precise standout games against distinct opponents below hal
 });
 
 it("compares paired clock spread and recalculates it after omitting each game", () => {
-  const rows = sample(Array(8).fill(false), 8);
+  const rows = playerSample(Array(8).fill(false), 8);
   const peers = rows.map((r, i) => ({
     ...r,
     peer: true,
@@ -266,13 +274,11 @@ it("discounts trivial recaptures from non-trivial streaks and caps correlated qu
   expect(card.findings.some((f) => f.key === "streak")).toBe(false);
   // Correlated quality findings are capped at 4 pts total even if all 4 fire.
   const strong = scorecard(evidence(sample([true, true, true, true, true])));
-  expect(strong.findings.some((f) => f.key === "zscore")).toBe(true);
+  expect(strong.findings.some((f) => f.key === "weightedLoss")).toBe(true);
   expect(strong.grade).toBeLessThanOrEqual(16);
 });
 
-it("catches selective cheaters matching top-1/2/3 with even/slow openings", () => {
-  // Mirrors NABIL280599 (~1865 rapid): 45% top-1, 64% top-2, 74% top-3,
-  // steady clock vs opponent, and slow 4s opening moves (moves 2..6).
+it("detects a repeated agreement gap against the observed rapid cohort", () => {
   const mkGame = (g: number) =>
     Array.from({ length: 20 }, (_, i) => {
       const rank = i < 9 ? 1 : i < 13 ? 2 : i < 15 ? 3 : 0;
@@ -297,6 +303,9 @@ it("catches selective cheaters matching top-1/2/3 with even/slow openings", () =
     ...r,
     peer: true,
     seconds: i % 2 ? 18 : 2,
+    rank: i % 4 === 0 ? 1 : 0,
+    match: i % 4 === 0,
+    loss: i % 4 === 0 ? 0 : 160,
   }));
   const c = comparison(evidence([...own, ...peers], "rapid"));
   expect(c.card.findings.map((f) => f.key)).toContain("top1");

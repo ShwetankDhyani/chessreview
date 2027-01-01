@@ -1,0 +1,385 @@
+import { useState, useRef, useEffect, type ReactNode } from "react";
+import {
+  fideId,
+  formats,
+  getFide,
+  isStale,
+  project,
+  recentProfiles,
+  remember,
+  searchFide,
+  type Format,
+  type Profile,
+} from "./fide";
+
+type Choice = { text: string; id: number };
+const choice = (p: Profile) => ({ text: p.name, id: p.id });
+const formatName = (f: Format) => f[0].toUpperCase() + f.slice(1);
+
+function PlayerField({
+  label,
+  value,
+  change,
+  format,
+}: {
+  label: string;
+  value: Choice;
+  change: (v: Choice) => void;
+  format: Format;
+}) {
+  const [open, setOpen] = useState(false);
+  const [results, setResults] = useState<Profile[]>([]);
+  const [message, setMessage] = useState("");
+  const [index, setIndex] = useState(-1);
+  const query = value.text.trim();
+  const visible = open && !value.id;
+  const listId = "fide-" + label.slice(-1);
+
+  useEffect(() => {
+    setResults([]);
+    setIndex(-1);
+    setMessage("");
+    if (!visible) return;
+    if (!query) {
+      const recent = recentProfiles();
+      if (recent.length) {
+        setMessage("Recently viewed");
+        setResults(recent);
+      }
+      return;
+    }
+    if (query.length < 3 || /^\d+$/.test(query)) {
+      setMessage("Type at least three letters or enter a valid FIDE ID.");
+      return;
+    }
+    const ctrl = new AbortController();
+    setMessage("Searching…");
+    const timer = setTimeout(async () => {
+      try {
+        const rows = await searchFide(query, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        setResults(rows);
+        setMessage(rows.length ? "" : "No matches. Try a surname or FIDE ID.");
+      } catch (error) {
+        if (!ctrl.signal.aborted) setMessage((error as Error).message);
+      }
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [visible, query]);
+
+  function select(p: Profile) {
+    remember(p);
+    change(choice(p));
+    setOpen(false);
+  }
+  return (
+    <div
+      className="mp-fide-field"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <label>
+        {label}
+        <input
+          role="combobox"
+          aria-autocomplete="list"
+          autoComplete="off"
+          aria-expanded={visible && !!results.length}
+          aria-controls={visible && results.length ? listId : undefined}
+          aria-activedescendant={
+            visible && results[index] ? listId + index : undefined
+          }
+          placeholder="Name or FIDE ID"
+          value={value.text}
+          maxLength={90}
+          required
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            const text = e.target.value;
+            change({ text, id: fideId(text) });
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setOpen(false);
+            if (!visible || !results.length) return;
+            if (e.key === "Enter" && results[index]) {
+              e.preventDefault();
+              select(results[index]);
+            }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const next =
+                (index < 0 && e.key === "ArrowUp"
+                  ? results.length - 1
+                  : index + (e.key === "ArrowDown" ? 1 : -1) + results.length) %
+                results.length;
+              setIndex(next);
+              document
+                .getElementById(listId + next)
+                ?.scrollIntoView({ block: "nearest" });
+            }
+          }}
+        />
+      </label>
+      {visible && (message || results.length > 0) && (
+        <div className="mp-fide-options">
+          {message && <small role="status">{message}</small>}
+          {results.length > 0 && (
+            <div id={listId} role="listbox" aria-label={label}>
+              {results.map((p, i) => (
+                <button
+                  id={listId + i}
+                  type="button"
+                  role="option"
+                  aria-selected={index === i}
+                  key={p.id}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => select(p)}
+                >
+                  {p.title} {p.name}
+                  <small>
+                    {p.federation} · #{p.id} · {formatName(format)}{" "}
+                    {p[format] ?? "—"}
+                  </small>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function FidePredictor({
+  platform,
+  params,
+}: {
+  platform: ReactNode;
+  params: URLSearchParams;
+}) {
+  const [format, setFormat] = useState<Format>(
+    () => formats.find((f) => f === params.get("s")) ?? "standard",
+  );
+  const [players, setPlayers] = useState(() =>
+    ["a", "b"].map((k) => {
+      const id = params.get("p") === "fide" ? fideId(params.get(k) || "") : 0;
+      return { id, text: id ? String(id) : "" };
+    }),
+  );
+  const [pair, setPair] = useState<[Profile, Profile] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copy, setCopy] = useState("");
+  const active = useRef<AbortController>();
+  const report = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (pair && window.matchMedia("(max-width: 980px)").matches)
+      report.current?.scrollIntoView({ block: "nearest" });
+  }, [pair]);
+
+  function clear() {
+    active.current?.abort();
+    setError("");
+    setBusy(false);
+    setPair(null);
+    setCopy("");
+  }
+  async function compare(a: number, b: number) {
+    clear();
+    if (!a || !b)
+      return setError(
+        "Choose each name from the suggestions or enter two FIDE IDs.",
+      );
+    if (a === b) return setError("Choose two different FIDE players.");
+    const ctrl = new AbortController();
+    active.current = ctrl;
+    setBusy(true);
+    try {
+      const first = await getFide(a, ctrl.signal);
+      const second = await getFide(b, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      setPair([first, second]);
+      setPlayers([choice(first), choice(second)]);
+    } catch (error) {
+      if (!ctrl.signal.aborted) setError((error as Error).message);
+    } finally {
+      if (!ctrl.signal.aborted) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (players[0].id && players[1].id)
+      void compare(players[0].id, players[1].id);
+    return () => active.current?.abort();
+  }, []);
+  const result = pair && project(pair[0], pair[1], format);
+  const field = (i: number) => (
+    <PlayerField
+      label={i === 0 ? "Player A" : "Player B"}
+      value={players[i]}
+      format={format}
+      change={(v) => {
+        clear();
+        setPlayers((old) => old.map((p, n) => (n === i ? v : p)));
+      }}
+    />
+  );
+  return (
+    <>
+      <form
+        className="mp-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void compare(players[0].id, players[1].id);
+        }}
+      >
+        <div className="mp-form-grid">
+          {platform}
+          {field(0)}
+          <div className="mp-vs-pill" aria-hidden="true">
+            VS
+          </div>
+          {field(1)}
+          <label>
+            Format
+            <select
+              value={format}
+              onChange={(e) => {
+                setFormat(e.target.value as Format);
+                setCopy("");
+              }}
+            >
+              {formats.map((f) => (
+                <option key={f} value={f}>
+                  {formatName(f)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="mp-go" disabled={busy}>
+            {busy ? "Checking…" : "Predict →"}
+          </button>
+        </div>
+        <div className="mp-form-foot">
+          <span>
+            FIDE ratings via Lichess · Profiles refresh on use after 24 hours
+          </span>
+          <button
+            className="mp-demo-btn"
+            type="button"
+            disabled={busy}
+            onClick={() => void compare(1503014, 2016192)}
+          >
+            Try Carlsen vs Nakamura →
+          </button>
+        </div>
+        {error && (
+          <p className="mp-error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+      {pair && (
+        <section
+          ref={report}
+          className="mp-arena mp-fide"
+          aria-label="FIDE projection"
+          aria-live="polite"
+        >
+          <div className="mp-arena-top">
+            <strong>
+              FIDE · {formatName(format)} · Expected points over 10 games
+            </strong>
+            <button
+              type="button"
+              className="mp-demo-btn"
+              onClick={async () => {
+                const link = new URL("/predictor", location.origin);
+                link.search = new URLSearchParams({
+                  p: "fide",
+                  a: String(pair[0].id),
+                  b: String(pair[1].id),
+                  s: format,
+                }).toString();
+                try {
+                  await navigator.clipboard.writeText(link.href);
+                  setCopy("Link copied");
+                } catch {
+                  setCopy(link.href);
+                }
+              }}
+            >
+              Copy matchup link ↗
+            </button>
+          </div>
+          {copy && <p role="status">{copy}</p>}
+          {result && (
+            <>
+              <div className="mp-fide-score">
+                <b>{result.a.toFixed(1)}</b>
+                <small>
+                  {result.gap ? result.gap + " Elo apart" : "Equal ratings"}
+                </small>
+                <b>{result.b.toFixed(1)}</b>
+              </div>
+              <div className="mp-fide-bar">
+                <i style={{ width: result.a * 10 + "%" }} />
+              </div>
+            </>
+          )}
+          <div className="mp-fide-pair">
+            {pair.map((p) => (
+              <article key={p.id}>
+                <a
+                  href={"https://ratings.fide.com/profile/" + p.id}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {p.title} {p.name} ↗
+                </a>
+                <small>
+                  {p.federation} · #{p.id}
+                  {p.inactive && " · Inactive"}
+                </small>
+                <dl>
+                  {formats.map((f) => (
+                    <div key={f} className={format === f ? "selected" : ""}>
+                      <dt>{formatName(f)}</dt>
+                      <dd>{p[f] ?? "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <small>
+                  {isStale(p) ? "Refresh failed · Saved" : "Checked"}{" "}
+                  {new Date(p.checked).toLocaleDateString()}
+                </small>
+              </article>
+            ))}
+          </div>
+          {result ? (
+            <p>
+              Each win earns one point and a draw earns half. The projection
+              uses only the two {format} ratings and assumes equal colours. It
+              can’t predict the number of draws.
+            </p>
+          ) : (
+            <p role="status">
+              Missing {format} rating for{" "}
+              {pair
+                .filter((p) => !p[format])
+                .map((p) => p.name)
+                .join(" and ")}
+              . Choose a format where both have a rating.
+            </p>
+          )}
+        </section>
+      )}
+    </>
+  );
+}

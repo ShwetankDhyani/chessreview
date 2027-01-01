@@ -13,6 +13,12 @@ export type ClockTrace = {
   speed?: string;
 };
 
+// Keep the same pressure rule on both sides, including opponent rows
+// that deliberately omit the player's full clock trace.
+export function pressureCutoff(row: Row) {
+  return row.duration ? Math.min(30, row.duration / 10) : 30;
+}
+
 function variation(times: number[]) {
   const mean = times.reduce((a, b) => a + b, 0) / times.length;
   const squares = times.reduce((sum, t) => sum + (t - mean) ** 2, 0);
@@ -73,11 +79,9 @@ export function checkClock({ times, duration, clockStep }: ClockTrace) {
 }
 
 function ranks(values: number[]): number[] {
-  const indexed = values
-    .map((v, i) => ({ v, i }))
-    .sort((a, b) => a.v - b.v);
+  const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
   const out = Array<number>(values.length);
-  for (let i = 0; i < indexed.length; ) {
+  for (let i = 0; i < indexed.length;) {
     let j = i;
     while (j + 1 < indexed.length && indexed[j + 1].v === indexed[i].v) j++;
     const avg = (i + j) / 2 + 1;
@@ -99,7 +103,7 @@ export function complexityClockCorrelation(rows: Row[]) {
       r.seconds != null &&
       r.seconds > 0 &&
       r.remaining != null &&
-      r.remaining > 30 &&
+      r.remaining > pressureCutoff(r) &&
       r.choices.length >= 2,
   );
   if (usable.length < 20) return null;

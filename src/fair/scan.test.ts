@@ -120,8 +120,55 @@ it("infers time-control speed and splits PGNs without requiring [Event]", () => 
   expect(inferSpeedFromTimeControl("60+0")).toBe("bullet");
   expect(inferSpeedFromTimeControl("180+2")).toBe("blitz");
   expect(inferSpeedFromTimeControl("600+0")).toBe("rapid");
-  expect(inferSpeedFromTimeControl("86400")).toBe("rapid");
+  expect(inferSpeedFromTimeControl("86400")).toBeNull();
   expect(inferSpeedFromTimeControl("-")).toBeNull();
   const multi = `[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n1. e4 e5 1-0\n\n[White "C"]\n[Black "D"]\n[Result "0-1"]\n\n1. d4 d5 0-1`;
   expect(splitPgns(multi)).toHaveLength(2);
+});
+
+it("uses platform time boundaries and published metadata before PGN inference", () => {
+  for (const [tc, chess, lichess] of [
+    ["29+0", "bullet", null],
+    ["30+0", "bullet", "bullet"],
+    ["179", "bullet", "bullet"],
+    ["180", "blitz", "blitz"],
+    ["479", "blitz", "blitz"],
+    ["480", "blitz", "rapid"],
+    ["300+5", "blitz", "rapid"],
+    ["599", "blitz", "rapid"],
+    ["600", "rapid", "rapid"],
+    ["1499", "rapid", "rapid"],
+    ["1500", "rapid", null],
+    ["1/86400", null, null],
+  ] as const) {
+    expect(inferSpeedFromTimeControl(tc, "Chess.com")).toBe(chess);
+    expect(inferSpeedFromTimeControl(tc, "Lichess")).toBe(lichess);
+  }
+  expect(inferSpeedFromTimeControl("300+5")).toBeNull();
+  const imported = {
+    pgn,
+    url: "",
+    platform: "Lichess" as const,
+    speed: "rapid" as const,
+    whiteRating: 1820,
+    blackRating: 1920,
+  };
+  expect(positions(pgn, "bo", [], imported).find((r) => !r.peer)).toMatchObject(
+    {
+      rating: 1920,
+      opponentRating: 1820,
+      speed: "rapid",
+      platform: "Lichess",
+      clockTrace: { speed: "rapid" },
+    },
+  );
+  const withSite = (site: string) =>
+    '[Site "' + site + '"]\n' + pgn.replace("180+2", "300+5");
+  expect(positions(withSite("Chess.com"), "Ada")[0].speed).toBe("blitz");
+  expect(
+    positions(withSite("https://lichess.org/game/abcd"), "Ada")[0].speed,
+  ).toBe("rapid");
+  expect(
+    positions(withSite("https://lichess.org.example.com"), "Ada")[0].platform,
+  ).toBeUndefined();
 });

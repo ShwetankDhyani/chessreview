@@ -6,6 +6,8 @@ import { renderDetectPage } from "../../scripts/detectPage";
 function move(rank: number, i: number, peer = false): Row {
   return {
     game: 0,
+    platform: "Lichess",
+    speed: "rapid",
     peer,
     rank,
     match: rank === 1,
@@ -73,4 +75,21 @@ it("only links consecutive first choices within one game", () => {
     length: 3,
     first: group[6],
   });
+});
+
+it("treats the final tenth of the clock as pressure, capped at 30 seconds", () => {
+  for (const [duration, threshold] of [
+    [60, 6],
+    [180, 18],
+    [600, 30],
+  ]) {
+    const sample = [threshold, threshold + 1].map((remaining, i) => ({
+      ...move(1, i),
+      duration,
+      remaining,
+    }));
+    const result = evidence(sample);
+    expect(result.pressure).toEqual(sample.slice(0, 1));
+    expect(result.normal).toEqual(sample.slice(1));
+  }
 });

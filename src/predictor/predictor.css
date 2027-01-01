@@ -667,3 +667,56 @@
     justify-content: flex-start;
   }
 }
+
+.mp-fide-field { position: relative; min-width: 0; }
+.mp-fide-options {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 5px);
+  width: max(100%, min(300px, 72vw));
+  max-height: min(295px, 42vh);
+  overflow: auto;
+  background: #131c19;
+  border: 1px solid #456056;
+  border-radius: 12px;
+  box-shadow: 0 14px 30px #0006;
+}
+.mp-fide-options button {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  text-align: left;
+  background: transparent;
+  color: #f4faf3;
+  cursor: pointer;
+}
+.mp-fide-options button:hover, .mp-fide-options button[aria-selected="true"] { background: #2a4338; }
+.mp-fide-options > small { padding: 12px; }
+.mp-fide-options small, .mp-fide small { display: block; color: #adc6ba; }
+.mp-fide { overflow-wrap: anywhere; scroll-margin-block: 14px; }
+.mp-fide-score { display: flex; justify-content: space-between; align-items: center; }
+.mp-fide-score b { color: var(--lime); font: 800 clamp(30px,5vw,54px) var(--mono); }
+.mp-fide-score b:last-child { color: var(--amber); }
+.mp-fide-bar { height: 10px; border-radius: 20px; overflow: hidden; background: var(--amber); }
+.mp-fide-bar i { display: block; height: 100%; background: var(--lime); }
+.mp-fide-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin: 20px 0; }
+.mp-fide-pair article { border: 1px solid var(--edge); border-radius: 14px; padding: 16px; background: #101c25; }
+.mp-fide-pair a { color: #f4faf3; font-size: 17px; font-weight: 750; }
+.mp-fide-pair dl { margin: 12px 0; display: flex; justify-content: space-between; gap: 6px; }
+.mp-fide-pair dt { font-size: 12px; }
+.mp-fide-pair dd { font: 700 18px var(--mono); margin: 0; }
+.mp-fide-pair .selected { color: var(--lime); }
+.mp-fide-pair article:last-child .selected { color: var(--amber); }
+@media (max-width: 980px) {
+  .mp-fide-options { width: 100%; }
+}
+@media (max-width: 680px) {
+  .mp-fide { padding: 14px; }
+  .mp-fide-pair { gap: 6px; }
+  .mp-fide-pair article { padding: 9px; }
+  .mp-fide-pair a { font-size: 14px; }
+  .mp-fide-pair dl { flex-direction: column; }
+  .mp-fide-pair dl div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+  .mp-fide-pair dd { font-size: 14px; }
+}

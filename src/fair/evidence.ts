@@ -1,13 +1,7 @@
+import { pressureCutoff } from "./clockReview";
 import { stats, type Row } from "./scan";
 import { summarize } from "./summary";
-import {
-  acpl,
-  agreement,
-  isTrivialMove,
-  moveGap,
-  moveZScore,
-  rowWinLoss,
-} from "./benchmarks";
+import { isTrivialMove, moveGap, rowWinLoss } from "./benchmarks";
 
 export { accuracy, agreement, acpl } from "./benchmarks";
 
@@ -51,8 +45,8 @@ export function longestRun(own: Row[]) {
   return best >= 3 ? { start, length: best, first: own[start] } : null;
 }
 
-export function evidence(rows: Row[], speed?: string) {
-  const report = summarize(rows, speed);
+export function evidence(rows: Row[], speed?: string, anchor?: number) {
+  const report = summarize(rows, speed, anchor);
   const resolvedSpeed = report.speed;
   const own = rows.filter((r) => !r.peer);
   const games = report.games.map((g) => {
@@ -63,14 +57,10 @@ export function evidence(rows: Row[], speed?: string) {
       loss: stats(group)?.loss ?? 0,
     };
   });
-  const qualified = new Set(
-    games
-      .filter((g) => g.comparable && g.rating && g.first.opponentRating)
-      .map((g) => g.game),
-  );
+  const qualified = new Set(games.filter((g) => g.included).map((g) => g.game));
   const paired = own.filter((r) => qualified.has(r.game));
   const peers = rows.filter((r) => r.peer && qualified.has(r.game));
-  const eligible = games.filter((g) => g.own.moves >= 10);
+  const eligible = games.filter((g) => g.included);
   const scores = eligible.map((g) => g.accuracy);
   const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
   const spread =
@@ -85,8 +75,12 @@ export function evidence(rows: Row[], speed?: string) {
     .sort((a, b) => (a.first?.date || "").localeCompare(b.first?.date || ""));
   const middle = own.filter((r) => r.phase === "Middlegame");
   const ending = own.filter((r) => r.phase === "Endgame");
-  const normal = own.filter((r) => r.remaining !== null && r.remaining > 30);
-  const pressure = own.filter((r) => r.remaining !== null && r.remaining <= 30);
+  const normal = own.filter(
+    (r) => r.remaining !== null && r.remaining > pressureCutoff(r),
+  );
+  const pressure = own.filter(
+    (r) => r.remaining !== null && r.remaining <= pressureCutoff(r),
+  );
   const close = normal.filter(
     (r) => r.choices[0].score - r.choices[1].score <= 20,
   );
@@ -102,13 +96,7 @@ export function evidence(rows: Row[], speed?: string) {
       ? { quick, slow, ratio: quick / slow }
       : null;
 
-  // Regan-style complexity-weighted expected-loss z-score on qualifying games.
-  const qualIds = new Set(
-    games.filter((g) => g.rating && g.own.moves >= 10).map((g) => g.game),
-  );
-  const qualOwn = own.filter((r) => qualIds.has(r.game));
-  const zScore = moveZScore(qualOwn, report.rating, resolvedSpeed);
-
+  const qualOwn = paired;
   // Hard vs easy move accuracy gap (catches selective engine use).
   const hardMoves = qualOwn.filter(
     (r) => moveGap(r) < 40 && Math.abs(r.choices[0]?.score ?? 0) < 300,
@@ -132,7 +120,7 @@ export function evidence(rows: Row[], speed?: string) {
         }
       : null;
 
-  // Time-pressure resilience: engine users stay flat or improve under <=30s.
+  // Compare the same player with and without time pressure.
   const pressureGap =
     pressure.length >= 10 && normal.length >= 20
       ? {
@@ -153,7 +141,7 @@ export function evidence(rows: Row[], speed?: string) {
 
   // Kaladin-inspired self-baseline shift: compare older half vs newer half
   // of dated qualifying games.
-  const datedQual = rated.filter((g) => g.own.moves >= 10);
+  const datedQual = rated.filter((g) => g.included);
   let shift: {
     olderAcc: number;
     newerAcc: number;
@@ -174,51 +162,17 @@ export function evidence(rows: Row[], speed?: string) {
     };
   }
 
-  // Selective-cheater metrics: Top-1 / Top-2 / Top-3 agreement across all
-  // games with >= 6 checked moves (recovers short crushed games like 86% top-1
-  // in 7 moves!), trimmed ACPL (drops worst 10% blunders), per-game mean
-  // accuracy (immune to one throwing game nuking pooled harmonic mean), and
-  // opening-move timing tell (slow 3-8s copying on moves 2-6).
-  const moveSampleIds = new Set(
-    games.filter((g) => g.rating && g.own.moves >= 6).map((g) => g.game),
-  );
-  const moveSample = own.filter((r) => moveSampleIds.has(r.game));
-  const agreementRows = moveSample.length >= 10 ? moveSample : qualOwn;
-  const top1 = agreement(agreementRows, 1);
-  const top2 = agreement(agreementRows, 2);
-  const top3All = agreement(agreementRows, 3);
-  const avgAcpl = acpl(agreementRows);
-  const trimmedAvgAcpl = acpl(agreementRows, 0.1);
-  const perGameMeanAcc = eligible.length
-    ? Math.round(
-        (10 * eligible.reduce((s, g) => s + g.accuracy, 0)) / eligible.length,
-      ) / 10
-    : report.measured;
-  // Opening-move timing (moves 2..6): honest players slam out 1-2s moves;
-  // players copying to an engine often take 3-9s right from move 2.
+  // Show opening pace as context only. An absolute delay has very
+  // different meanings in a bullet and a rapid game.
   const openingTimes = games.flatMap((g) => {
     const t = g.first?.clockTrace?.times.slice(1, 6) ?? [];
     return t.filter((v): v is number => v != null && v >= 0);
   });
   const openingSorted = [...openingTimes].sort((a, b) => a - b);
-  const openingSlow =
+  const openingMedian =
     openingSorted.length >= 15
-      ? {
-          count: openingSorted.length,
-          median:
-            Math.round(10 * openingSorted[Math.floor(openingSorted.length / 2)]) /
-            10,
-          fastShare: Math.round(
-            (100 * openingSorted.filter((v) => v <= 1.5).length) /
-              openingSorted.length,
-          ),
-          suspicious:
-            openingSorted[Math.floor(openingSorted.length / 2)] >= 3.2 &&
-            openingSorted.filter((v) => v <= 1.5).length / openingSorted.length <=
-              0.15,
-        }
+      ? openingSorted[Math.floor(openingSorted.length / 2)]
       : null;
-
   return {
     games,
     run: longestRun(own),
@@ -227,13 +181,7 @@ export function evidence(rows: Row[], speed?: string) {
     peers,
     own,
     accuracy: report.measured,
-    perGameMeanAcc,
-    top1,
-    top2,
-    top3All,
-    avgAcpl,
-    trimmedAvgAcpl,
-    openingSlow,
+    openingMedian,
     spread,
     rated,
     eligible,
@@ -245,10 +193,8 @@ export function evidence(rows: Row[], speed?: string) {
     separated: timing(separated),
     clock: timing(own),
     score: stats(own),
-    playedLike: report.playedLike,
     fastBest,
     speed: resolvedSpeed,
-    zScore,
     hardVsEasy,
     pressureGap,
     shift,

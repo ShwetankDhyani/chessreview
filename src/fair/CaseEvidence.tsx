@@ -60,8 +60,8 @@ export function Signals({ data: d }: { data: Data }) {
           </div>
         ))}
         <p>
-          Top 3 includes the first and second choices. Several moves can be
-          equally good.
+          These percentages count every checked move. The comparison cards above
+          give each opponent equal weight. Top 3 includes the first two choices.
         </p>
       </div>
       <div className="signal-chart">
@@ -77,9 +77,9 @@ export function Signals({ data: d }: { data: Data }) {
               <dd>{d.close?.median ?? "Too few moves"}</dd>
               <dt>One stronger choice</dt>
               <dd>{d.separated?.median ?? "Too few moves"}</dd>
-              <dt>Best move with 30s or less</dt>
+              <dt>Best move under time pressure</dt>
               <dd>{windowText(d.pressure)}</dd>
-              <dt>Best move above 30s</dt>
+              <dt>Best move with more time</dt>
               <dd>{windowText(d.normal)}</dd>
             </dl>
             <p>
@@ -105,7 +105,7 @@ export function Signals({ data: d }: { data: Data }) {
         <h3>How steady was their play?</h3>
         <dl>
           <dt>Estimated accuracy</dt>
-          <dd>{d.accuracy}%</dd>
+          <dd>{d.accuracy == null ? "—" : d.accuracy.toFixed(1) + "%"}</dd>
           <dt>Game-to-game variation</dt>
           <dd>
             {d.spread == null
@@ -213,9 +213,9 @@ export function GameFiles({
       </div>
       <p>
         Pick a game to replay. Best and Top 3 show how often the player matched
-        Stockfish’s first choice or any of its three leading moves. ★ marks
-        unusually strong play for this rating. ⚑ marks a platform violation or a
-        closed account.
+        Stockfish’s first choice or any of its three leading moves. ★ marks a
+        standout against this group. ⚑ marks a platform violation or a closed
+        account.
       </p>
       <div className="game-columns">
         <span>Opponent</span>
@@ -242,7 +242,7 @@ export function GameFiles({
                 <b>{g.opponent}</b> {g.first?.opponentRating || ""}
                 <small>
                   {g.first?.date} ·{" "}
-                  {g.comparable
+                  {g.included
                     ? "Opponent matched " + g.other.rate + "%"
                     : "No rating comparison"}
                 </small>
