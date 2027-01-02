@@ -110,10 +110,7 @@ async function request(path: string, signal: AbortSignal): Promise<unknown> {
 export async function searchFide(query: string, signal: AbortSignal) {
   const rows = await request("?q=" + encodeURIComponent(query.trim()), signal);
   if (!Array.isArray(rows)) return [];
-  return rows
-    .map((row) => profile(row))
-    .filter((p): p is Profile => !!p)
-    .slice(0, 12);
+  return rows.map((row) => profile(row)).filter((p): p is Profile => !!p);
 }
 
 export function fideId(input: string) {

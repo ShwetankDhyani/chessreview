@@ -13,6 +13,7 @@ import {
   type Profile,
 } from "./fide";
 
+import { rankedPlayers } from "./playerSearch";
 import { ColorChoice, MatchupPanel } from "./MatchupPanel";
 import { recentBroadcasts } from "./broadcasts";
 import { readMode } from "./matchup";
@@ -48,11 +49,8 @@ function PlayerField({
     setMessage("");
     if (!visible) return;
     if (!query) {
-      const recent = recentProfiles();
-      if (recent.length) {
-        setMessage("Recently viewed");
-        setResults(recent);
-      }
+      setMessage("Top players · " + formatName(format));
+      setResults(rankedPlayers("", format, recentProfiles()));
       return;
     }
     if (query.length < 3 || /^\d+$/.test(query)) {
@@ -60,25 +58,40 @@ function PlayerField({
       return;
     }
     const ctrl = new AbortController();
-    setMessage("Searching…");
+    const local = rankedPlayers(
+      query,
+      format,
+      recentProfiles().filter((p) =>
+        p.name.toLowerCase().includes(query.toLowerCase()),
+      ),
+    );
+    setResults(local);
+    setMessage(local.length ? "" : "Searching…");
     const timer = setTimeout(async () => {
       try {
         const rows = await searchFide(query, ctrl.signal);
         if (ctrl.signal.aborted) return;
-        setResults(rows);
-        setMessage(rows.length ? "" : "No matches. Try a surname or FIDE ID.");
+        setResults(rankedPlayers(query, format, rows));
+        setMessage(
+          rows.length || local.length
+            ? ""
+            : "No matches. Try a surname or FIDE ID.",
+        );
       } catch (error) {
-        if (!ctrl.signal.aborted) setMessage((error as Error).message);
+        if (!ctrl.signal.aborted)
+          setMessage(
+            local.length ? "Showing saved matches" : (error as Error).message,
+          );
       }
     }, 450);
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [visible, query]);
+  }, [visible, query, format]);
 
   function select(p: Profile) {
-    remember(p);
+    if (p.checked) remember(p);
     change(choice(p));
     setOpen(false);
   }
